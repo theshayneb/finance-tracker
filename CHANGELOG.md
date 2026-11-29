@@ -2,6 +2,11 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.57] - 2026-11-29
+
+### Added
+- Phone transaction entry: long-press the amount at the top and choose **Paste** to paste a number instead of typing it. The keyboard stays closed and a tap still opens the number pad. Pasted text like `$1,234.56` or `Total: 21.78 USD` becomes the amount (the first number, without currency signs or thousands separators, rounded to your decimal places). After an operator, such as `100 +`, the pasted number goes after it and `=` works as usual. Text with no number shows "No number to paste".
+
 ## [0.0.56] - 2026-11-27
 
 ### Fixed

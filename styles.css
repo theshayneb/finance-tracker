@@ -257,6 +257,7 @@ canvas {
 
 /* Amount display */
 .pw-mobile-amount-area {
+  position: relative;
   padding: 10px 20px 8px;
   text-align: center;
   flex-shrink: 0;
@@ -282,6 +283,32 @@ canvas {
 
 .pw-mobile-amount-display.is-empty {
   color: var(--text-muted);
+}
+
+/* Invisible field over the amount: long-press shows the phone's Paste menu.
+   Tripled class + [type=text] beats Obsidian's body.is-phone .modal input[type=text] (0,3,2). */
+.pw-mobile-amount-area .pw-mobile-amount-paste.pw-mobile-amount-paste[type=text] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 48px;
+  text-align: center;
+  cursor: pointer;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.pw-mobile-amount-area .pw-mobile-amount-paste.pw-mobile-amount-paste[type=text]::selection {
+  background: transparent;
 }
 
 /* Error in mobile modal */

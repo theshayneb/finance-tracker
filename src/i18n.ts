@@ -130,6 +130,8 @@ const translations = {
     'tagPicker.tooLong': '長度超過上限（中文 5 字 / 英數 30 字）無法新增',
     'tagPicker.rowPlaceholder': '選擇標籤',
     'modal.amount': '金額',
+    'modal.pasteAmount': '金額（長按可貼上）',
+    'err.pasteNoAmount': '沒有可貼上的數字',
 
     // Validation errors
     'err.amountRequired': '請輸入金額',
@@ -443,6 +445,8 @@ const translations = {
     'tagPicker.tooLong': 'Too long to add (max 5 CJK / 30 ASCII chars)',
     'tagPicker.rowPlaceholder': 'Select tags',
     'modal.amount': 'Amount',
+    'modal.pasteAmount': 'Amount (long-press to paste)',
+    'err.pasteNoAmount': 'No number to paste',
 
     'err.amountRequired': 'Amount is required',
     'err.amountPositive': 'Amount must be greater than 0',

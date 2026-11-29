@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import {
   createMobileCalculatorState,
   pressMobileCalculatorKey,
+  parsePastedAmount,
+  pasteIntoMobileCalculator,
 } from '../../src/modal/mobileCalculatorState'
 
 function pressAll(keys: string[], initialAmount = '', decimalPlaces = 2) {
@@ -190,5 +192,41 @@ describe('mobile calculator state', () => {
     const state = pressAll(['2', '0', '-', '1', '0', '0', 'done'])
     expect(state.errorKey).toBe('calculator.err.negativeResult')
     expect(state.isPendingExpression).toBe(true)
+  })
+})
+
+describe('pasting an amount', () => {
+  it('finds the first number in pasted text', () => {
+    expect(parsePastedAmount('$1,234.56', 2)).toBe('1234.56')
+    expect(parsePastedAmount('Total: -21.78 USD', 2)).toBe('21.78')
+    expect(parsePastedAmount(' 45 ', 0)).toBe('45')
+    expect(parsePastedAmount('12,50', 2)).toBe('12.5')
+    expect(parsePastedAmount('1,250', 0)).toBe('1250')
+    expect(parsePastedAmount('.75', 2)).toBe('0.75')
+  })
+
+  it('rounds to the decimal places in use', () => {
+    expect(parsePastedAmount('12.345', 2)).toBe('12.35')
+    expect(parsePastedAmount('12.6', 0)).toBe('13')
+  })
+
+  it('gives null when there is no number', () => {
+    expect(parsePastedAmount('hello', 2)).toBeNull()
+    expect(parsePastedAmount('', 2)).toBeNull()
+  })
+
+  it('replaces the amount', () => {
+    const typed = pressMobileCalculatorKey(createMobileCalculatorState('', 2), '9')
+    expect(pasteIntoMobileCalculator(typed, '12.5').amountValue).toBe('12.5')
+  })
+
+  it('after an operator, fills the number after it, and = still works', () => {
+    let s = createMobileCalculatorState('100', 2)
+    s = pressMobileCalculatorKey(s, '+')
+    s = pasteIntoMobileCalculator(s, '25.5')
+    expect(s.expressionText).toBe('100 + 25.5')
+    expect(s.isPendingExpression).toBe(true)
+    s = pressMobileCalculatorKey(s, '=')
+    expect(s.amountValue).toBe('125.5')
   })
 })

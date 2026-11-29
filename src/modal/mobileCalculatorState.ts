@@ -275,3 +275,32 @@ function buildState(state: Omit<MobileCalculatorState, 'submitBlocker'>): Mobile
     : undefined
   return { ...state, submitBlocker }
 }
+
+/**
+ * The amount in pasted text, as the pad would type it ("12.5", "1234"), or null
+ * if there is no number. Takes the first number: "$1,234.56" → "1234.56",
+ * "Total: -21.78 USD" → "21.78" (the sign is ignored; refunds have their own
+ * switch). "12,50" with no dot counts as a decimal comma. Rounded to `decimalPlaces`.
+ */
+export function parsePastedAmount(text: string, decimalPlaces: number): string | null {
+  const match = text.replace(/\s+/g, '').match(/\d[\d,]*(?:\.\d+)?|\.\d+/)
+  if (!match) return null
+  let raw = match[0]
+  raw = /^\d+,\d{1,2}$/.test(raw) ? raw.replace(',', '.') : raw.replace(/,/g, '')
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return null
+  const places = decimalPlaces > 0 ? decimalPlaces : 0
+  return String(Number(value.toFixed(places)))
+}
+
+/**
+ * Puts a pasted amount (from parsePastedAmount) into the pad: it replaces the
+ * amount, or, after an operator ("100 +"), the number being typed after it.
+ */
+export function pasteIntoMobileCalculator(state: MobileCalculatorState, amount: string): MobileCalculatorState {
+  let next: MobileCalculatorState = state.operator && !state.isResolved
+    ? buildState({ ...state, rightOperand: '', amountValue: '', expressionText: state.historyText, errorKey: undefined })
+    : createMobileCalculatorState('', state.decimalPlaces)
+  for (const ch of amount) next = pressMobileCalculatorKey(next, ch)
+  return next
+}

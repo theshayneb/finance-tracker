@@ -9,6 +9,8 @@ import { openTagPicker } from './TagPicker'
 import { MobileCalculatorPad } from './MobileCalculatorPad'
 import {
   createMobileCalculatorState,
+  parsePastedAmount,
+  pasteIntoMobileCalculator,
   pressMobileCalculatorKey,
   type MobileCalculatorKey,
   type MobileCalculatorState,
@@ -21,6 +23,7 @@ export class MobileTransactionModal extends TransactionModal {
   private mobileCalculatorPad: MobileCalculatorPad | null = null
   private mobileCalculatorClose: (() => void) | null = null
   private mobileCalculatorTitleEl: HTMLElement | null = null
+  private mobileAmountPasteEl: HTMLInputElement | null = null
   private mobileDecimalPlaces = 0
   private viewportCleanups: (() => void)[] = []
 
@@ -71,6 +74,7 @@ export class MobileTransactionModal extends TransactionModal {
       this.openCalculatorPad()
     })
     this.mobileAmountEl = amountArea.createDiv('pw-mobile-amount-display')
+    this.bindAmountPaste(amountArea)
     this.mobileDecimalPlaces = config.decimalPlaces
     this.mobileCalculatorState = createMobileCalculatorState(this.amount, this.mobileDecimalPlaces)
     this.updateAmountDisplay()
@@ -407,11 +411,52 @@ export class MobileTransactionModal extends TransactionModal {
     }
   }
 
+  /**
+   * Long-press the amount for the phone's own Paste menu. An invisible field
+   * over the amount gets the menu (only editable fields do); inputmode="none"
+   * keeps the keyboard closed, any typing is ignored, and a tap still opens
+   * the number pad.
+   */
+  private bindAmountPaste(amountArea: HTMLElement) {
+    const pasteEl = amountArea.createEl('input', { cls: 'pw-mobile-amount-paste', type: 'text' })
+    this.mobileAmountPasteEl = pasteEl
+    pasteEl.setAttribute('inputmode', 'none')
+    pasteEl.setAttribute('autocomplete', 'off')
+    pasteEl.setAttribute('autocorrect', 'off')
+    pasteEl.spellcheck = false
+    pasteEl.setAttribute('aria-label', t('modal.pasteAmount'))
+    pasteEl.addEventListener('beforeinput', (e) => e.preventDefault())
+    // A tap opens the number pad (the click reaches amountArea); don't leave this field focused
+    pasteEl.addEventListener('click', () => pasteEl.blur())
+    pasteEl.addEventListener('paste', (e) => {
+      e.preventDefault()
+      this.pasteAmount(e.clipboardData?.getData('text') ?? '')
+      pasteEl.blur()
+    })
+    this.updateAmountDisplay()
+  }
+
+  private pasteAmount(text: string) {
+    const amount = parsePastedAmount(text, this.mobileDecimalPlaces)
+    if (amount === null) {
+      this.showError(t('err.pasteNoAmount'))
+      return
+    }
+    this.clearError()
+    this.mobileCalculatorState = pasteIntoMobileCalculator(this.mobileCalculatorState, amount)
+    this.amount = this.mobileCalculatorState.amountValue
+    this.mobileCalculatorPad?.update(this.mobileCalculatorState)
+    this.updateAmountDisplay()
+    this.updateCalculatorTitle()
+  }
+
   private updateAmountDisplay() {
     if (!this.mobileAmountEl) return
     const isEmpty = this.amount === ''
     this.mobileAmountEl.textContent = formatMobileHeroAmount(this.amount, this.isRefund)
     this.mobileAmountEl.toggleClass('is-empty', isEmpty)
+    // The paste field holds the same text, so a long-press has something to select
+    if (this.mobileAmountPasteEl) this.mobileAmountPasteEl.value = this.mobileAmountEl.textContent ?? ''
   }
 
   private updateCalculatorTitle() {
