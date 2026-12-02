@@ -6,6 +6,9 @@ import { currentYearMonth, tagKey } from '../utils'
 import { renderCard } from './components'
 import { openTransactionEditor, renderNoteWithLinks, renderTransactionRow } from './txShared'
 
+/** On a phone and in notes, the list shows this many rows and scrolls for the rest. */
+const VISIBLE_ROWS = 5
+
 /**
  * The Follow-ups card: every transaction with `tag` (any month); click a row to
  * edit it. Used on the Overview and by the finance-followups code block.
@@ -59,7 +62,24 @@ export function renderFollowUpsCard(
       if (!line.querySelector('.pw-tx-tag-chip')) line.remove()
     })
   }
+  fitVisibleRows(list)
   return card
+}
+
+/**
+ * Sets --pw-follow-up-fit on the list to the height of its first VISIBLE_ROWS
+ * rows (rows differ in height: some have tags), measured again whenever the
+ * list's size changes, e.g. when it is first shown or the width changes. The
+ * stylesheet uses it as the list's height where that applies.
+ */
+function fitVisibleRows(list: HTMLElement) {
+  if (list.children.length <= VISIBLE_ROWS || typeof ResizeObserver === 'undefined') return
+  const fit = () => {
+    const rows = Array.from(list.children) as HTMLElement[]
+    const height = rows[VISIBLE_ROWS - 1].getBoundingClientRect().bottom - rows[0].getBoundingClientRect().top
+    if (height > 0) list.setCssProps({ '--pw-follow-up-fit': `${Math.ceil(height)}px` })
+  }
+  new ResizeObserver(fit).observe(list)
 }
 
 /** The tag a finance-followups block lists: its first line ("#" optional), else the follow-up tag from settings. */

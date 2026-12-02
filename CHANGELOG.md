@@ -2,6 +2,12 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.58] - 2026-12-02
+
+### Changed
+- Overview on a phone (or any Overview narrower than about 720px): **Follow-ups** is the first card, and its list shows five transactions, scrolling for the rest, instead of about one and a half.
+- The `finance-followups` block in a note also shows five transactions before scrolling.
+
 ## [0.0.57] - 2026-11-29
 
 ### Added

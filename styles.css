@@ -2708,6 +2708,11 @@ select.pw-add-wallet-input {
   margin: 4px 0;
 }
 
+/* In a note: five transactions, scrolling for the rest */
+.pw-follow-ups-embed .pw-follow-up-list {
+  max-height: var(--pw-follow-up-fit, 400px);
+}
+
 .pw-follow-ups-embed > .pw-card {
   margin-bottom: 0;
 }
@@ -3004,6 +3009,7 @@ select.pw-validation-remap-select option {
 }
 
 .pw-follow-up-list .pw-tx-row {
+  flex-shrink: 0; /* keep each row's height, so the list scrolls and its five-row height is measured right */
   gap: 10px;
   padding: 8px 4px;
 }
@@ -3160,5 +3166,19 @@ select.pw-validation-remap-select option {
 
   .pw-dashboard .pw-pie-legend {
     max-width: 420px;
+  }
+
+  /* Follow-ups first, showing five transactions and scrolling for the rest
+     (--pw-follow-up-fit is measured in followUps.ts) */
+  .pw-left-top > .pw-follow-up-card {
+    order: -1;
+  }
+
+  .pw-dashboard .pw-follow-up-list,
+  .pw-dashboard .pw-dash-budget-card + .pw-follow-up-card .pw-follow-up-list {
+    flex: none;
+    height: auto;
+    min-height: 0;
+    max-height: var(--pw-follow-up-fit, 400px);
   }
 }
