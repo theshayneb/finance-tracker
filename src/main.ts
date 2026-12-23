@@ -9,7 +9,7 @@ import { BUDGET_EMBED_LANG, BUDGET_EMBED_REFRESH, processBudgetEmbed } from './v
 import { FOLLOW_UPS_EMBED_LANG, processFollowUpsEmbed } from './view/FollowUpsEmbed'
 import { PennyWalletSettingTab } from './settings/SettingTab'
 import { ValidationModal } from './modal/ValidationModal'
-import { TransactionModalParams, TransactionType } from './types'
+import { TransactionModalParams } from './types'
 import { initI18n, t, translateCategory } from './i18n'
 import { formatAmount, parseTagList } from './utils'
 import { SubscriptionModal } from './modal/SubscriptionModal'
@@ -195,19 +195,16 @@ export default class PennyWalletPlugin extends Plugin {
   // ── URI Handler ─────────────────────────────────────────────────────────────
 
   private handleURI(data: ObsidianProtocolData) {
+    // Spending on one account only: type, wallet, fromWallet and toWallet are ignored
     const params: TransactionModalParams = {}
 
-    if (data['type']) params.type = data['type'] as TransactionType
     if (data['amount']) {
       const amount = parseFloat(data['amount'])
       if (!Number.isNaN(amount)) params.amount = amount
     }
     if (data['note']) params.note = data['note']
     if (data['tags']) params.tags = parseTagList(data['tags'])
-    if (data['category']) params.category = this.resolveCategory(data['category'], params.type ?? 'expense')
-    if (data['wallet']) params.wallet = data['wallet']
-    if (data['fromWallet']) params.fromWallet = data['fromWallet']
-    if (data['toWallet']) params.toWallet = data['toWallet']
+    if (data['category']) params.category = this.resolveCategory(data['category'])
     if (data['budget']) {
       const name = data['budget']
       const budgets = this.walletFile.getConfig().budgets ?? []
@@ -219,8 +216,8 @@ export default class PennyWalletPlugin extends Plugin {
   }
 
   /** Accepts a category's key or its label as shown in the app (any case). */
-  private resolveCategory(value: string, type: TransactionType): string {
-    const group = this.walletFile.getConfig().options.categories[type]
+  private resolveCategory(value: string): string {
+    const group = this.walletFile.getConfig().options.categories.expense
     const keys = group ? [...group.default, ...group.custom] : []
     const wanted = value.trim().toLowerCase()
     return keys.find(k => k.toLowerCase() === wanted)

@@ -45,7 +45,6 @@ export class ValidationModal extends Modal {
 
   private renderIssues(container: HTMLElement) {
     const frontmatterIssues = this.issues.filter(i => i.type === 'frontmatter')
-    const orphanIssues = this.issues.filter(i => i.type === 'orphanedWallet')
     const duplicateIssues = this.issues.filter(i => i.type === 'duplicateCharge')
 
     // Flagged only: "Fix all" leaves these alone, and nothing here deletes a row.
@@ -102,42 +101,6 @@ export class ValidationModal extends Modal {
         })())
       }
     }
-
-    if (orphanIssues.length > 0) {
-      const sectionB = container.createDiv('pw-validation-section')
-      sectionB.createEl('span', { text: t('validation.orphanSection'), cls: 'pw-validation-section-label' })
-      const activeWallets = this.walletFile.getConfig().wallets.filter(w => w.status === 'active')
-      for (const issue of orphanIssues) {
-        if (issue.type !== 'orphanedWallet') continue
-        const card = sectionB.createDiv('pw-validation-card')
-        card.createEl('p', {
-          text: tn('validation.orphanDesc', {
-            wallet: issue.walletName,
-            count: String(issue.transactionCount),
-            months: issue.yearMonths.join(', '),
-          }),
-          cls: 'pw-validation-card-text',
-        })
-        const actions = card.createDiv('pw-validation-card-actions')
-        const select = actions.createEl('select', { cls: 'pw-validation-remap-select' })
-        select.createEl('option', { value: '', text: `— ${t('validation.remapTo')} —` })
-        for (const w of activeWallets) {
-          select.createEl('option', { value: w.name, text: w.name })
-        }
-        const fixBtn = actions.createEl('button', { text: t('validation.fix'), cls: 'pw-validation-fix-btn' })
-        fixBtn.addEventListener('click', () => void (async () => {
-          const remapTarget = select.value
-          if (remapTarget) {
-            await this.walletFile.renameWalletInTransactions(issue.walletName, remapTarget)
-          } else {
-            await this.walletFile.repairOrphanedWallet(issue.walletName)
-          }
-          fixBtn.setText('✓')
-          fixBtn.disabled = true
-          select.disabled = true
-        })())
-      }
-    }
   }
 
   private async showInTransactions(yearMonth: string, note: string) {
@@ -152,9 +115,6 @@ export class ValidationModal extends Modal {
     for (const issue of this.issues) {
       if (issue.type === 'frontmatter') {
         await this.walletFile.recalculateFrontmatter(issue.yearMonth)
-        count++
-      } else if (issue.type === 'orphanedWallet') {
-        await this.walletFile.repairOrphanedWallet(issue.walletName)
         count++
       }
     }

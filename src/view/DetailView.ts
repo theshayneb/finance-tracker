@@ -2,7 +2,7 @@ import { Events, ItemView, Platform, ViewStateResult, WorkspaceLeaf } from 'obsi
 import { WalletFile } from '../io/WalletFile'
 import { openFilterSheet } from '../modal/BottomSheetPicker'
 import { t, tn, translateCategory } from '../i18n'
-import { Transaction, TransactionType } from '../types'
+import { Transaction } from '../types'
 import { currentYearMonth, formatAmount } from '../utils'
 import { renderSharedHeader } from './SharedHeader'
 import { openTransactionEditor, renderNoteWithLinks, renderTransactionRow } from './txShared'
@@ -12,9 +12,7 @@ export const DETAIL_VIEW_TYPE = 'penny-wallet-mod-detail'
 export class DetailView extends ItemView {
   private walletFile: WalletFile
   private currentYearMonth: string
-  private filterTypes: Set<TransactionType> = new Set()   // empty = all
   private filterCategories: Set<string> = new Set()       // empty = all
-  private filterWallets: Set<string> = new Set()          // empty = all
   private filterDateFrom: string | null = null            // YYYY-MM-DD; null = no lower bound
   private filterDateTo: string | null = null              // YYYY-MM-DD; null = no upper bound
   private filterSearch: string = ''
@@ -22,7 +20,6 @@ export class DetailView extends ItemView {
   private filterTag: string | null = null                   // set from the overview's tag chart
   private filterUntagged = false                            // the tag chart's "Untagged" slice
   private catPanelOpen: boolean = false
-  private accountPanelOpen: boolean = false
 
   private viewportCleanup: (() => void) | undefined
 
@@ -45,9 +42,7 @@ export class DetailView extends ItemView {
 
   async setState(state: Record<string, unknown>, result: ViewStateResult) {
     if (state?.resetFilters) {
-      this.filterTypes.clear()
       this.filterCategories.clear()
-      this.filterWallets.clear()
       this.filterDateFrom = null
       this.filterDateTo = null
       this.filterSearch = ''
@@ -57,7 +52,6 @@ export class DetailView extends ItemView {
     }
     if (state?.yearMonth) this.currentYearMonth = state.yearMonth as string
     if (typeof state?.filterSearch === 'string') this.filterSearch = state.filterSearch
-    if (state?.filterType) this.filterTypes = new Set([state.filterType as TransactionType])
     if (state?.filterCategory) this.filterCategories = new Set([state.filterCategory as string])
     if (state?.filterBudget) this.filterBudget = state.filterBudget as string
     if (state?.filterTag) this.filterTag = state.filterTag as string
@@ -119,7 +113,7 @@ export class DetailView extends ItemView {
     if (Platform.isMobile) {
       this.renderSearchRow(filtersWrap, true)
     } else {
-      this.renderTypePills(filtersWrap)
+      this.renderFilterRow(filtersWrap)
       this.renderDateRangeRow(filtersWrap)
       this.renderSearchRow(filtersWrap, false)
     }
@@ -143,7 +137,9 @@ export class DetailView extends ItemView {
   }
 
   private async ensureCacheForCurrentFilter() {
+    // Spending only: income and transfer rows (from before) stay in the file, hidden here
     this.cachedTransactions = (await this.walletFile.readMonth(this.currentYearMonth))
+      .filter(tx => tx.type === 'expense')
       .sort((a, b) => {
         const dateCompare = b.date.localeCompare(a.date)
         if (dateCompare !== 0) return dateCompare
@@ -162,17 +158,7 @@ export class DetailView extends ItemView {
   }
 
   private renderCategoryDropdown(container: HTMLElement): void {
-    const showCategories = this.filterTypes.size === 0 ||
-      this.filterTypes.has('expense') ||
-      this.filterTypes.has('income') ||
-      this.filterTypes.has('transfer')
-
-    if (!showCategories) return
-
-    const catSource = this.cachedTransactions.filter(tx => {
-      if (this.filterTypes.size === 0) return tx.type === 'expense' || tx.type === 'income' || tx.type === 'transfer'
-      return this.filterTypes.has(tx.type)
-    })
+    const catSource = this.cachedTransactions
     const allCategories = new Set<string>()
     catSource.forEach(tx => { if (tx.category) allCategories.add(tx.category) })
 
@@ -263,44 +249,10 @@ export class DetailView extends ItemView {
     }
   }
 
-  private renderTypePills(header: HTMLElement): void {
-    const typePills = header.createDiv('pw-type-pills')
-
-    const allTypePill = typePills.createEl('button', {
-      text: t('detail.filterAll'),
-      cls: 'pw-pill pw-pill-color-neutral' + (this.filterTypes.size === 0 ? ' is-active' : ''),
-    })
-    const allPillHandler = () => {
-      this.filterTypes.clear()
-      void this.render()
-    }
-    allTypePill.addEventListener('touchend', (e) => { e.preventDefault(); allPillHandler() })
-    allTypePill.addEventListener('click', allPillHandler)
-
-    const typeOptions: { value: TransactionType; label: string }[] = [
-      { value: 'expense',  label: t('detail.filterExpense') },
-      { value: 'income',   label: t('detail.filterIncome') },
-      { value: 'transfer', label: t('detail.filterTransfer') },
-    ]
-    for (const opt of typeOptions) {
-      const pill = typePills.createEl('button', {
-        text: opt.label,
-        cls: `pw-pill pw-pill-color-${opt.value}` + (this.filterTypes.has(opt.value) ? ' is-active' : ''),
-      })
-      const pillHandler = () => {
-        if (this.filterTypes.has(opt.value)) {
-          this.filterTypes.delete(opt.value)
-        } else {
-          this.filterTypes.add(opt.value)
-        }
-        void this.render()
-      }
-      pill.addEventListener('touchend', (e) => { e.preventDefault(); pillHandler() })
-      pill.addEventListener('click', pillHandler)
-    }
-
-    this.renderCategoryDropdown(typePills)
-    this.renderAccountDropdown(typePills)
+  /** The filter row above the list: the category dropdown. */
+  private renderFilterRow(header: HTMLElement): void {
+    const row = header.createDiv('pw-type-pills')
+    this.renderCategoryDropdown(row)
   }
 
   /** Removable chip for a filter set from the overview (budget, tag). */
@@ -359,97 +311,11 @@ export class DetailView extends ItemView {
 
   private countActiveFilters(): number {
     let n = 0
-    if (this.filterTypes.size > 0) n++
     if (this.filterCategories.size > 0) n++
-    if (this.filterWallets.size > 0) n++
     if (this.filterDateFrom !== null) n++
     if (this.filterDateTo !== null) n++
     if (this.filterSearch !== '') n++
     return n
-  }
-
-  private renderAccountDropdown(container: HTMLElement): void {
-    const wallets = this.walletFile.getConfig().wallets.filter(w => w.status === 'active')
-    if (wallets.length === 0) return
-
-    const dropdown = container.createDiv('pw-account-dropdown')
-
-    const toggleBtn = dropdown.createEl('button', { cls: 'pw-cat-toggle' })
-    const updateLabel = () => {
-      const arrow = this.accountPanelOpen ? '▴' : '▾'
-      const count = this.filterWallets.size
-      let text: string
-      if (count === 0) text = t('detail.filterAccount')
-      else if (count === 1) text = `${t('detail.filterAccount')}：${[...this.filterWallets][0]}`
-      else text = `${t('detail.filterAccount')} (${count})`
-      toggleBtn.setText(`${text} ${arrow}`)
-      toggleBtn.toggleClass('is-active', count > 0)
-    }
-    updateLabel()
-
-    const panel = dropdown.createDiv('pw-cat-panel')
-    if (!this.accountPanelOpen) panel.hide()
-
-    const onOutsideClick = (e: MouseEvent) => {
-      if (!dropdown.contains(e.target as Node)) {
-        this.accountPanelOpen = false
-        panel.hide()
-        updateLabel()
-        document.removeEventListener('click', onOutsideClick)
-      }
-    }
-    this.register(() => document.removeEventListener('click', onOutsideClick))
-
-    if (this.accountPanelOpen) document.addEventListener('click', onOutsideClick)
-
-    toggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation()
-      this.accountPanelOpen = !this.accountPanelOpen
-      if (this.accountPanelOpen) {
-        panel.show()
-        document.addEventListener('click', onOutsideClick)
-      } else {
-        panel.hide()
-        document.removeEventListener('click', onOutsideClick)
-      }
-      updateLabel()
-    })
-
-    // Multi-select: clicking an item toggles + refreshes panel without closing.
-    // Outside click closes the panel (handled above).
-    const buildPanelItems = () => {
-      panel.empty()
-
-      const allItem = panel.createDiv('pw-cat-item')
-      const allEmpty = this.filterWallets.size === 0
-      const allCheck = allItem.createEl('span', { cls: 'pw-cat-check' + (allEmpty ? ' is-checked' : '') })
-      if (allEmpty) allCheck.setText('✓')
-      allItem.createEl('span', { text: t('detail.filterAllAccounts') })
-      allItem.addEventListener('click', (e) => {
-        e.stopPropagation()
-        this.filterWallets.clear()
-        buildPanelItems()
-        updateLabel()
-        this.applyFilters()
-      })
-
-      for (const w of wallets) {
-        const item = panel.createDiv('pw-cat-item')
-        const isChecked = this.filterWallets.has(w.name)
-        const check = item.createEl('span', { cls: 'pw-cat-check' + (isChecked ? ' is-checked' : '') })
-        if (isChecked) check.setText('✓')
-        item.createEl('span', { text: w.name })
-        item.addEventListener('click', (e) => {
-          e.stopPropagation()
-          if (this.filterWallets.has(w.name)) this.filterWallets.delete(w.name)
-          else this.filterWallets.add(w.name)
-          buildPanelItems()
-          updateLabel()
-          this.applyFilters()
-        })
-      }
-    }
-    buildPanelItems()
   }
 
   private renderDateRangeRow(header: HTMLElement): void {
@@ -493,9 +359,7 @@ export class DetailView extends ItemView {
   }
 
   private clearAllFilters() {
-    this.filterTypes.clear()
     this.filterCategories.clear()
-    this.filterWallets.clear()
     this.filterDateFrom = null
     this.filterDateTo = null
     this.filterSearch = ''
@@ -507,9 +371,7 @@ export class DetailView extends ItemView {
 
   private openFilterSheet(): void {
     const snapshot = {
-      types: new Set(this.filterTypes),
       categories: new Set(this.filterCategories),
-      wallets: new Set(this.filterWallets),
       dateFrom: this.filterDateFrom,
       dateTo: this.filterDateTo,
       search: this.filterSearch,
@@ -531,9 +393,7 @@ export class DetailView extends ItemView {
         this.buildFilterSheetBody(sheet, rerenderBody)
       },
       onCancel: () => {
-        this.filterTypes = snapshot.types
         this.filterCategories = snapshot.categories
-        this.filterWallets = snapshot.wallets
         this.filterDateFrom = snapshot.dateFrom
         this.filterDateTo = snapshot.dateTo
         this.filterSearch = snapshot.search
@@ -544,51 +404,9 @@ export class DetailView extends ItemView {
   }
 
   private buildFilterSheetBody(sheet: HTMLElement, rerender: () => void): void {
-    // ── 類型 ──
+    // ── 分類 ──
     {
-      const sec = sheet.createDiv('pw-filter-section')
-      sec.createDiv({ cls: 'pw-filter-label', text: t('detail.filterType') })
-      const group = sec.createDiv('pw-pill-group')
-
-      const allPill = group.createEl('button', {
-        cls: 'pw-pill pw-pill-color-neutral' + (this.filterTypes.size === 0 ? ' is-active' : ''),
-        text: t('detail.filterAll'),
-      })
-      const allHandler = () => {
-        this.filterTypes.clear()
-        rerender()
-        this.applyFilters()
-      }
-      allPill.addEventListener('touchend', (e) => { e.preventDefault(); allHandler() })
-      allPill.addEventListener('click', allHandler)
-
-      const typeOptions: { value: TransactionType; label: string }[] = [
-        { value: 'expense',  label: t('detail.filterExpense') },
-        { value: 'income',   label: t('detail.filterIncome') },
-        { value: 'transfer', label: t('detail.filterTransfer') },
-      ]
-      for (const opt of typeOptions) {
-        const pill = group.createEl('button', {
-          cls: `pw-pill pw-pill-color-${opt.value}` + (this.filterTypes.has(opt.value) ? ' is-active' : ''),
-          text: opt.label,
-        })
-        const handler = () => {
-          if (this.filterTypes.has(opt.value)) this.filterTypes.delete(opt.value)
-          else this.filterTypes.add(opt.value)
-          rerender()
-          this.applyFilters()
-        }
-        pill.addEventListener('touchend', (e) => { e.preventDefault(); handler() })
-        pill.addEventListener('click', handler)
-      }
-    }
-
-    // ── 分類（依 type filter 動態調整來源）──
-    {
-      const catSource = this.cachedTransactions.filter(tx => {
-        if (this.filterTypes.size === 0) return tx.type === 'expense' || tx.type === 'income' || tx.type === 'transfer'
-        return this.filterTypes.has(tx.type)
-      })
+      const catSource = this.cachedTransactions
       const allCategories = new Set<string>()
       catSource.forEach(tx => { if (tx.category) allCategories.add(tx.category) })
       // 修剪掉已選但目前 type filter 下不存在的分類
@@ -622,45 +440,6 @@ export class DetailView extends ItemView {
           const handler = () => {
             if (this.filterCategories.has(cat)) this.filterCategories.delete(cat)
             else this.filterCategories.add(cat)
-            rerender()
-            this.applyFilters()
-          }
-          pill.addEventListener('touchend', (e) => { e.preventDefault(); handler() })
-          pill.addEventListener('click', handler)
-        }
-      }
-    }
-
-    // ── 帳戶 ──
-    {
-      const wallets = this.walletFile.getConfig().wallets.filter(w => w.status === 'active')
-      if (wallets.length > 0) {
-        const sec = sheet.createDiv('pw-filter-section')
-        sec.createDiv({ cls: 'pw-filter-label', text: t('detail.filterAccount') })
-        const group = sec.createDiv('pw-pill-group')
-
-        const allPill = group.createEl('button', {
-          cls: 'pw-pill pw-pill-color-neutral' + (this.filterWallets.size === 0 ? ' is-active' : ''),
-          text: t('detail.filterAllAccounts'),
-        })
-        const allWalletHandler = () => {
-          this.filterWallets.clear()
-          rerender()
-          this.applyFilters()
-        }
-        allPill.addEventListener('touchend', (e) => { e.preventDefault(); allWalletHandler() })
-        allPill.addEventListener('click', allWalletHandler)
-
-        for (const w of wallets) {
-          const isSelected = this.filterWallets.has(w.name)
-          const colorKey = w.type === 'creditCard' ? 'credit' : w.type
-          const pill = group.createEl('button', {
-            cls: `pw-pill pw-pill-color-${colorKey}` + (isSelected ? ' is-active' : ''),
-            text: w.name,
-          })
-          const handler = () => {
-            if (this.filterWallets.has(w.name)) this.filterWallets.delete(w.name)
-            else this.filterWallets.add(w.name)
             rerender()
             this.applyFilters()
           }
@@ -707,9 +486,7 @@ export class DetailView extends ItemView {
       text: t('detail.filterClearAll'),
     })
     clearBtn.addEventListener('click', () => {
-      this.filterTypes.clear()
       this.filterCategories.clear()
-      this.filterWallets.clear()
       this.filterDateFrom = null
       this.filterDateTo = null
       this.filterSearch = ''
@@ -722,12 +499,7 @@ export class DetailView extends ItemView {
     if (!this.listEl || !this.subtotalEl) return
 
     const filtered = this.cachedTransactions.filter(tx => {
-      if (this.filterTypes.size > 0 && !this.filterTypes.has(tx.type)) return false
       if (this.filterCategories.size > 0 && !this.filterCategories.has(tx.category ?? '')) return false
-      if (this.filterWallets.size > 0
-       && !this.filterWallets.has(tx.wallet ?? '')
-       && !this.filterWallets.has(tx.fromWallet ?? '')
-       && !this.filterWallets.has(tx.toWallet ?? '')) return false
       if (this.filterBudget !== null && tx.budget !== this.filterBudget) return false
       if (this.filterTag !== null && !(tx.tags ?? []).includes(this.filterTag)) return false
       if (this.filterUntagged && (tx.tags ?? []).length > 0) return false
@@ -756,19 +528,12 @@ export class DetailView extends ItemView {
       }
     }
 
-    let subIncome = 0, subExpense = 0
-    for (const tx of filtered) {
-      if (tx.type === 'income') subIncome += tx.amount
-      if (tx.type === 'expense') subExpense += tx.amount
-    }
+    let subExpense = 0
+    for (const tx of filtered) subExpense += tx.amount
     this.subtotalEl.empty()
     this.subtotalEl.createEl('span', {
       text: `${t('detail.subtotalExpense')}: ${formatAmount(subExpense, this.cachedDp)}`,
       cls: 'pw-subtotal-expense',
-    })
-    this.subtotalEl.createEl('span', {
-      text: `${t('detail.subtotalIncome')}: ${formatAmount(subIncome, this.cachedDp)}`,
-      cls: 'pw-subtotal-income',
     })
   }
 

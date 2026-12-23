@@ -80,11 +80,12 @@ export class TransactionModal extends Modal {
       this.amount = parsed.display
       this.isRefund = parsed.isRefund
     } else {
-      this.type = (this.params.type as TransactionType) ?? 'expense'
+      // Spending on one account only: a new entry is always an expense on the default account
+      this.type = 'expense'
       this.date = this.params.date ?? todayString()
-      this.wallet = this.params.wallet ?? resolveDefaultWallet(config, this.type)
-      this.fromWallet = this.params.fromWallet ?? ''
-      this.toWallet = this.params.toWallet ?? ''
+      this.wallet = resolveDefaultWallet(config, 'expense')
+      this.fromWallet = ''
+      this.toWallet = ''
       this.category = this.params.category ?? ''
       this.note = this.params.note ?? ''
       this.tags = this.params.tags ? [...this.params.tags] : []

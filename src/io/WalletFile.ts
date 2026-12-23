@@ -12,7 +12,7 @@ import {
   DEFAULT_TRANSFER_CATEGORIES,
 } from '../types'
 import { tagKey } from '../utils'
-import type { Wallet, FrontmatterIssue, OrphanedWalletIssue, ValidationIssue, DuplicateChargeIssue, Subscription } from '../types'
+import type { FrontmatterIssue, ValidationIssue, DuplicateChargeIssue, Subscription } from '../types'
 import { liveConfig, mergeStored, sameStored, stampChanges, toStored, type StoredConfig } from '../configMerge'
 import { t } from '../i18n'
 
@@ -175,33 +175,6 @@ export function detectFrontmatterIssues(
     actualIncome,
     actualExpense,
   }]
-}
-
-export function detectOrphanedWallets(
-  monthData: Map<string, Transaction[]>,
-  wallets: Wallet[],
-): OrphanedWalletIssue[] {
-  const knownNames = new Set(wallets.map(w => w.name))
-  const orphanMap = new Map<string, { count: number; months: Set<string> }>()
-
-  for (const [ym, txs] of monthData) {
-    for (const tx of txs) {
-      for (const name of [tx.wallet, tx.fromWallet, tx.toWallet]) {
-        if (!name || knownNames.has(name)) continue
-        if (!orphanMap.has(name)) orphanMap.set(name, { count: 0, months: new Set() })
-        const entry = orphanMap.get(name)!
-        entry.count++
-        entry.months.add(ym)
-      }
-    }
-  }
-
-  return [...orphanMap.entries()].map(([walletName, { count, months }]) => ({
-    type: 'orphanedWallet' as const,
-    walletName,
-    transactionCount: count,
-    yearMonths: [...months].sort(),
-  }))
 }
 
 /**
@@ -780,30 +753,9 @@ export class WalletFile {
       }
     }
 
-    const orphanIssues = detectOrphanedWallets(monthData, this.config.wallets)
-    issues.push(...orphanIssues)
     issues.push(...detectDuplicateCharges(monthData, this.config.subscriptions ?? []))
 
     return issues
-  }
-
-  async repairOrphanedWallet(walletName: string): Promise<void> {
-    const already = this.config.wallets.find(w => w.name === walletName)
-    if (already) return  // 已存在，不重複建立
-    this.config = {
-      ...this.config,
-      wallets: [
-        ...this.config.wallets,
-        {
-          name: walletName,
-          type: 'bank',
-          initialBalance: 0,
-          status: 'archived',
-          includeInNetAsset: false,
-        },
-      ],
-    }
-    await this.saveConfig()
   }
 
   // ── Net Asset & Wallet Balance Calculation ────────────────────────────────────
@@ -921,7 +873,8 @@ export class WalletFile {
     const found: { tx: Transaction; yearMonth: string }[] = []
     for (const { ym, txs } of perMonth) {
       for (const tx of txs) {
-        if (tx.tags?.some(t => tagKey(t) === key)) found.push({ tx, yearMonth: ym })
+        // Spending only: income and transfer rows from before aren't listed
+        if (tx.type === 'expense' && tx.tags?.some(t => tagKey(t) === key)) found.push({ tx, yearMonth: ym })
       }
     }
     return found.sort((a, b) =>

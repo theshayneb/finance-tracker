@@ -99,12 +99,12 @@ describe('validateAllData', () => {
     expect(issues.some(i => i.type === 'frontmatter')).toBe(true)
   })
 
-  it('detects orphaned wallet', async () => {
+  it('does not report accounts (spending is tracked on one account)', async () => {
     const { app } = createMockApp({ [`${FOLDER}/2026-04.md`]: monthFile('2026-04', [TX], 0, 100) })
     const wf = new WalletFile(app)
     wf.updateConfig({ wallets: [] })
     const issues = await wf.validateAllData()
-    expect(issues.some(i => i.type === 'orphanedWallet')).toBe(true)
+    expect(issues).toEqual([])
   })
 })
 
@@ -172,5 +172,23 @@ describe('renameWalletInTransactions', () => {
     const before = store.get(`${FOLDER}/2026-04.md`)
     await wf.renameWalletInTransactions('Cash', 'Wallet2')
     expect(store.get(`${FOLDER}/2026-04.md`)).toBe(before)
+  })
+})
+
+// ── findTransactionsByTag (follow-ups) ────────────────────────────────────────
+
+describe('findTransactionsByTag', () => {
+  it('lists only expenses: income and transfer rows from before are left out', async () => {
+    const tagged = { tags: ['follow_up'] }
+    const rows: Transaction[] = [
+      { ...TX, ...tagged },
+      { date: '04/02', type: 'income', wallet: 'Cash', category: 'salary', note: 'pay', amount: 500, ...tagged },
+      { date: '04/03', type: 'transfer', fromWallet: 'Cash', toWallet: 'Bank', category: 'account_transfer', note: 'move', amount: 50, ...tagged },
+    ]
+    const { app } = createMockApp({ [`${FOLDER}/2026-04.md`]: monthFile('2026-04', rows, 500, 100) })
+    const wf = new WalletFile(app)
+    wf.updateConfig({ wallets: [CASH] })
+    const found = await wf.findTransactionsByTag('follow_up')
+    expect(found.map(f => f.tx.note)).toEqual(['lunch'])
   })
 })

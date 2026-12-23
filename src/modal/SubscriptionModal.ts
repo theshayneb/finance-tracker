@@ -87,15 +87,7 @@ export class SubscriptionModal extends Modal {
         text.setValue(this.nextDate).onChange(v => { this.nextDate = v })
       })
 
-    new Setting(contentEl)
-      .setName(t('modal.wallet'))
-      .addDropdown(drop => {
-        const names = config.wallets.filter(w => w.status === 'active').map(w => w.name)
-        if (this.wallet && !names.includes(this.wallet)) names.push(this.wallet)
-        for (const name of names) drop.addOption(name, name)
-        drop.setValue(this.wallet).onChange(v => { this.wallet = v })
-      })
-
+    // No account field: spending is tracked on one account (a bill keeps the account it had)
     new Setting(contentEl)
       .setName(t('modal.category'))
       .addDropdown(drop => {

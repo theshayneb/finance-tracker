@@ -168,13 +168,6 @@ export interface FrontmatterIssue {
   actualExpense: number
 }
 
-export interface OrphanedWalletIssue {
-  type: 'orphanedWallet'
-  walletName: string
-  transactionCount: number
-  yearMonths: string[]
-}
-
 export interface DuplicateChargeIssue {
   type: 'duplicateCharge'
   yearMonth: string
@@ -183,4 +176,4 @@ export interface DuplicateChargeIssue {
   transactions: Transaction[]
 }
 
-export type ValidationIssue = FrontmatterIssue | OrphanedWalletIssue | DuplicateChargeIssue
+export type ValidationIssue = FrontmatterIssue | DuplicateChargeIssue

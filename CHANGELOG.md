@@ -2,6 +2,23 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.59] - 2026-12-23
+
+Spending on one account only: income, transfers and accounts are gone from the app.
+
+### Removed
+- Transactions: the All / Expense / Income / Transfer pills, the account filter (desktop and phone) and the income subtotal. The list shows expenses only.
+- Settings: the account sections (active, archived, add account), the default account, and the income and transfer category lists.
+- The account choice in the subscription editor.
+- "Orphaned wallet references" in the validation report.
+- `obsidian://penny-wallet-mod` links ignore `type`, `wallet`, `fromWallet` and `toWallet`: the form always opens as an expense on your account.
+
+### Changed
+- Follow-ups list expenses only.
+- The first-launch welcome suggests adding budgets instead of bank accounts and credit cards.
+
+Nothing is deleted: income and transfer rows already in your month files stay in them, hidden. Refunds (negative expenses) work as before.
+
 ## [0.0.58] - 2026-12-02
 
 ### Changed

@@ -200,7 +200,7 @@ const translations = {
     'confirm.unarchiveWallet': '確定要取消封存此錢包？',
 
     // Onboarding
-    'onboard.welcome': '歡迎使用 Finance Tracker！建議先新增您的銀行帳戶與信用卡錢包。',
+    'onboard.welcome': '歡迎使用 Finance Tracker！可先在設定中新增每月預算。',
 
     // Settings — extra
     'settings.noActiveWallets': '無使用中錢包',
@@ -511,7 +511,7 @@ const translations = {
     'confirm.deleteWallet': 'Delete this wallet?',
     'confirm.unarchiveWallet': 'Unarchive this wallet?',
 
-    'onboard.welcome': 'Welcome to Finance Tracker! We recommend adding your bank accounts and credit cards.',
+    'onboard.welcome': 'Welcome to Finance Tracker! Start by adding your monthly budgets in settings.',
 
     'settings.noActiveWallets': 'No active wallets',
     'settings.creditDebtPrefix': 'Owed ',
