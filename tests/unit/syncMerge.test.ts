@@ -229,9 +229,18 @@ describe('this device', () => {
     const local = new Map<string, unknown>()
     return {
       loadLocalStorage: (k: string) => local.get(k) ?? null,
-      saveLocalStorage: (k: string, v: unknown) => { local.set(k, v) },
+      // Like Obsidian: a falsy value clears the entry.
+      saveLocalStorage: (k: string, v: unknown) => { if (v) local.set(k, v); else local.delete(k) },
     } as never
   }
+
+  it('turning background tasks off on a computer sticks, though local storage drops false', () => {
+    const app = appWithStorage()
+    setBackgroundTasksEnabled(app, false)
+    expect(backgroundTasksEnabled(app)).toBe(false)
+    setBackgroundTasksEnabled(app, true)
+    expect(backgroundTasksEnabled(app)).toBe(true)
+  })
 
   it('background tasks default on for a computer and off for a phone, and the switch is kept locally', () => {
     const app = appWithStorage()

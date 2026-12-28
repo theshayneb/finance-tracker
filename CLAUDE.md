@@ -33,4 +33,4 @@ npm run build
 - Sync safety (the owner's desktop is always on; phone and tablet sync rarely and work offline):
   - Settings are merged per entry, never replaced: `src/configMerge.ts` stamps edits at save time, keeps tombstones, and `WalletFile.saveConfig`/`reconcileConfig` read, merge, then write. Edit the config and call `saveConfig()`; don't write data.json any other way.
   - Month files are only changed through `WalletFile.modifyMonth` (inside `vault.process`), never by writing a copy read earlier.
-  - Automatic work (recording subscriptions, startup file repairs) runs only where "Run background tasks on this device" is on (`src/device.ts`, local storage) and after `syncSettled()`.
+  - Automatic work (recording subscriptions, startup file repairs) runs only where "Run background tasks on this device" is on (`src/device.ts`, local storage, stored as 'on'/'off': Obsidian's `saveLocalStorage` drops any falsy value such as `false`) and after `syncSettled()`.

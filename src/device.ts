@@ -6,15 +6,30 @@ const BACKGROUND_KEY = 'penny-wallet-mod:background-tasks'
 /** On by default on a computer, off on a phone or tablet. */
 export function backgroundTasksEnabled(app: App): boolean {
   try {
-    const value: unknown = app.loadLocalStorage(BACKGROUND_KEY)
-    return typeof value === 'boolean' ? value : !Platform.isMobile
+    return backgroundSetting(app.loadLocalStorage(BACKGROUND_KEY), !Platform.isMobile)
   } catch {
     return !Platform.isMobile
   }
 }
 
 export function setBackgroundTasksEnabled(app: App, on: boolean): void {
-  app.saveLocalStorage(BACKGROUND_KEY, on)
+  app.saveLocalStorage(BACKGROUND_KEY, storedBackgroundSetting(on, !Platform.isMobile))
+}
+
+/** The switch as stored: 'on' or 'off', or an older true/false; anything else means the default. */
+export function backgroundSetting(stored: unknown, byDefault: boolean): boolean {
+  if (stored === 'on' || stored === true) return true
+  if (stored === 'off' || stored === false) return false
+  return byDefault
+}
+
+/**
+ * What to store: nothing for the default, else 'on' or 'off'. Never a plain `false`: Obsidian's
+ * saveLocalStorage clears the entry for any falsy value, so "off" on a computer was lost and the
+ * switch came back on.
+ */
+export function storedBackgroundSetting(on: boolean, byDefault: boolean): 'on' | 'off' | null {
+  return on === byDefault ? null : on ? 'on' : 'off'
 }
 
 /** This device's backup of the last merged settings (see ConfigStore). */
