@@ -2,6 +2,19 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.61] - 2026-12-29
+
+Update every device before using `|` in a note: 0.0.60 and older can't read those rows and drop them the next time they save that month.
+
+### Fixed
+
+- A `|` in a note, such as `[[Dinner|dinner out]]`, no longer loses the transaction. It's saved as `\|` in the month file.
+- Saving a transaction no longer erases rows that can't be read, or text and properties you added to the month file.
+
+### Added
+
+- "Validate data" lists rows that can't be read and so aren't in your totals, with a button that opens the month file.
+
 ## [0.0.60] - 2026-12-28
 
 ### Fixed

@@ -78,3 +78,8 @@ export function parseTagList(list: string): string[] {
   }
   return tags
 }
+
+/** Text as it reads back from a month file's table cell: one line, trimmed, with \| as |. */
+export function cellText(text: string): string {
+  return text.replace(/\s*[\r\n]+\s*/g, ' ').replace(/\\\|/g, '|').trim()
+}

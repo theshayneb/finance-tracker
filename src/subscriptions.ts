@@ -1,4 +1,5 @@
 import type { Subscription, SubscriptionFrequency, Transaction } from './types'
+import { cellText } from './utils'
 
 /** Months between two charges. */
 export const FREQUENCY_MONTHS: Record<SubscriptionFrequency, number> = {
@@ -134,7 +135,7 @@ export function hasMatchingCharge(monthTransactions: readonly Transaction[], tx:
   return monthTransactions.some(existing =>
     existing.type === 'expense' &&
     existing.date === tx.date &&
-    existing.note === tx.note)
+    existing.note === cellText(tx.note))
 }
 
 /** The day before `date` ("yyyy-mm-dd"). */

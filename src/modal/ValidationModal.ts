@@ -32,8 +32,8 @@ export class ValidationModal extends Modal {
     const content = contentEl.createDiv('pw-validation-content')
     this.renderIssues(content)
 
-    // Divider + footer (duplicate charges are only flagged, so not without other issues)
-    if (!this.issues.some(i => i.type !== 'duplicateCharge')) return
+    // Divider + footer (only summary mismatches can be fixed here; the rest is flagged)
+    if (!this.issues.some(i => i.type === 'frontmatter')) return
     contentEl.createDiv('pw-validation-divider')
     const footer = contentEl.createDiv('pw-validation-footer')
     const fixAllBtn = footer.createEl('button', {
@@ -46,6 +46,26 @@ export class ValidationModal extends Modal {
   private renderIssues(container: HTMLElement) {
     const frontmatterIssues = this.issues.filter(i => i.type === 'frontmatter')
     const duplicateIssues = this.issues.filter(i => i.type === 'duplicateCharge')
+
+    const unreadableIssues = this.issues.filter(i => i.type === 'unreadableRows')
+    if (unreadableIssues.length > 0) {
+      const section = container.createDiv('pw-validation-section')
+      section.dataset['testid'] = 'unreadable-rows'
+      section.createEl('span', { text: t('validation.unreadableSection'), cls: 'pw-validation-section-label' })
+      for (const issue of unreadableIssues) {
+        const card = section.createDiv('pw-validation-card')
+        card.createEl('p', {
+          text: tn('validation.unreadableDesc', { month: issue.yearMonth, count: String(issue.rows.length) }),
+          cls: 'pw-validation-card-text',
+        })
+        const rows = card.createDiv('pw-validation-dup-rows')
+        for (const row of issue.rows) rows.createDiv({ text: row })
+        const cardFooter = card.createDiv('pw-validation-card-footer')
+        const btn = cardFooter.createEl('button', { text: t('validation.openMonthFile'), cls: 'pw-validation-fix-btn' })
+        btn.addEventListener('click', () => void this.openMonthFile(issue.yearMonth))
+      }
+      section.createEl('p', { text: t('validation.unreadableHint'), cls: 'pw-validation-dup-hint' })
+    }
 
     // Flagged only: "Fix all" leaves these alone, and nothing here deletes a row.
     if (duplicateIssues.length > 0) {
@@ -101,6 +121,13 @@ export class ValidationModal extends Modal {
         })())
       }
     }
+  }
+
+  private async openMonthFile(yearMonth: string) {
+    const file = this.app.vault.getFileByPath(this.walletFile.monthFilePath(yearMonth))
+    if (!file) return
+    await this.app.workspace.getLeaf('tab').openFile(file)
+    this.close()
   }
 
   private async showInTransactions(yearMonth: string, note: string) {

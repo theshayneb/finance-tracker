@@ -11,8 +11,8 @@ import {
   DEFAULT_INCOME_CATEGORIES,
   DEFAULT_TRANSFER_CATEGORIES,
 } from '../types'
-import { tagKey } from '../utils'
-import type { FrontmatterIssue, ValidationIssue, DuplicateChargeIssue, Subscription } from '../types'
+import { cellText, tagKey } from '../utils'
+import type { FrontmatterIssue, UnreadableRowsIssue, ValidationIssue, DuplicateChargeIssue, Subscription } from '../types'
 import { liveConfig, mergeStored, sameStored, stampChanges, toStored, type StoredConfig } from '../configMerge'
 import { t } from '../i18n'
 
@@ -36,8 +36,14 @@ function keepKnown(hidden: unknown, defaults: readonly string[]): string[] {
 
 // ─── Markdown Table Parsing ───────────────────────────────────────────────────
 
+/** Text for one table cell: a | inside it is written \|, as Obsidian does. */
+function toCell(text: string): string {
+  return cellText(text).replace(/\|/g, '\\|')
+}
+
 export function parseRow(line: string): Transaction | null {
-  const cols = line.split('|').map(c => c.trim()).filter((_, i, a) => i > 0 && i < a.length - 1)
+  // An escaped \| belongs to the cell's text
+  const cols = line.split(/(?<!\\)\|/).map(cellText).filter((_, i, a) => i > 0 && i < a.length - 1)
   if (cols.length < 8 || cols.length > 11) return null
   const [date, type, wallet, fromWallet, toWallet, category, note] = cols
   if (!date || !type) return null
@@ -97,42 +103,75 @@ export function parseRow(line: string): Transaction | null {
 export function formatRow(tx: Transaction): string {
   const d = tx.date
   const type = tx.type
-  const wallet = tx.wallet ?? '-'
-  const from = tx.fromWallet ?? '-'
-  const to = tx.toWallet ?? '-'
-  const cat = tx.category ?? '-'
-  const note = tx.note || '-'
-  const tags = tx.tags?.length ? tx.tags.join(',') : '-'
+  const wallet = toCell(tx.wallet ?? '-')
+  const from = toCell(tx.fromWallet ?? '-')
+  const to = toCell(tx.toWallet ?? '-')
+  const cat = toCell(tx.category ?? '-')
+  const note = toCell(tx.note) || '-'
+  const tags = tx.tags?.length ? toCell(tx.tags.join(',')) : '-'
   const amount = tx.amount
   const createdAt = tx.createdAt ?? '-'
   // Budget column is only written when set, so unbudgeted rows stay readable
   // by the original PennyWallet plugin (which rejects rows with > 10 columns).
-  const budget = tx.budget ? ` ${tx.budget} |` : ''
+  const budget = tx.budget ? ` ${toCell(tx.budget)} |` : ''
   return `| ${d} | ${type} | ${wallet} | ${from} | ${to} | ${cat} | ${note} | ${tags} | ${amount} | ${createdAt} |${budget}`
 }
 
-export function parseMonthFile(content: string): Transaction[] {
-  const lines = content.split('\n')
-  const transactions: Transaction[] = []
-  let inTable = false
+/** A month file taken apart, so that saving it keeps what isn't a readable row. */
+export interface MonthParts {
+  /** Properties other than the summary, as written. */
+  properties: string[]
+  /** Text between the properties and the table, heading included. */
+  before: string
+  transactions: Transaction[]
+  /** Lines of the table that couldn't be read. */
+  unreadable: string[]
+  /** Text after the blank line that ends the table. */
+  after: string
+}
 
-  for (const line of lines) {
-    const trimmed = line.trim()
-    // Match both English and Chinese table headers
-    if (!inTable && (trimmed.startsWith('| Date') || trimmed.startsWith('| 日期'))) {
-      inTable = true
-      continue
-    }
-    if (inTable && trimmed.startsWith('|---')) continue
-    if (inTable && trimmed.startsWith('|')) {
-      const tx = parseRow(trimmed)
-      if (tx) transactions.push(tx)
-    } else if (inTable && trimmed === '') {
-      // empty line ends the table; stop parsing entirely
-      break
+export function splitMonthFile(content: string): MonthParts {
+  const lines = content.split(/\r?\n/)
+  let properties: string[] = []
+  let start = 0
+  if (lines[0] === '---') {
+    const end = lines.indexOf('---', 1)
+    if (end !== -1) {
+      properties = lines.slice(1, end).filter(l => l.trim() !== '' && !/^(income|expense|netAsset)\s*:/.test(l))
+      start = end + 1
     }
   }
-  return transactions
+
+  // Match both English and Chinese table headers
+  const header = lines.findIndex((l, i) => i >= start && /^\| (Date|日期)/.test(l.trim()))
+  const transactions: Transaction[] = []
+  const unreadable: string[] = []
+  let i = header === -1 ? lines.length : header + 1
+  // An empty line ends the table; stop parsing entirely
+  for (; i < lines.length && lines[i].trim() !== ''; i++) {
+    const line = lines[i].trim()
+    if (/^\|[\s|:-]*$/.test(line)) continue  // the line under the header
+    const tx = line.startsWith('|') ? parseRow(line) : null
+    if (tx) transactions.push(tx)
+    else unreadable.push(line)
+  }
+  return {
+    properties,
+    before: lines.slice(start, header === -1 ? undefined : header).join('\n').trim(),
+    transactions,
+    unreadable,
+    after: lines.slice(i).join('\n').trim(),
+  }
+}
+
+export function parseMonthFile(content: string): Transaction[] {
+  return splitMonthFile(content).transactions
+}
+
+/** Lines that look like transactions but aren't counted: unreadable, or below a gap in the table. */
+export function findUncountedRows(content: string): string[] {
+  const { unreadable, after } = splitMonthFile(content)
+  return [...unreadable, ...after.split('\n').filter(l => parseRow(l.trim()) !== null)]
 }
 
 export function parseFrontmatter(content: string): Partial<MonthSummary> {
@@ -146,11 +185,18 @@ export function parseFrontmatter(content: string): Partial<MonthSummary> {
   return { income: fm['income'], expense: fm['expense'], netAsset: fm['netAsset'] }
 }
 
-export function buildMonthContent(yearMonth: string, transactions: Transaction[], summary: MonthSummary): string {
-  const frontmatter = `---\nincome: ${summary.income}\nexpense: ${summary.expense}\nnetAsset: ${summary.netAsset}\n---\n`
-  const heading = `\n## ${yearMonth}\n\n`
-  const rows = transactions.map(formatRow).join('\n')
-  return frontmatter + heading + TABLE_HEADER + (rows ? '\n' + rows : '') + '\n'
+export function buildMonthContent(
+  yearMonth: string,
+  transactions: Transaction[],
+  summary: MonthSummary,
+  kept?: Omit<MonthParts, 'transactions'>,
+): string {
+  const properties = (kept?.properties ?? []).map(l => `${l}\n`).join('')
+  const frontmatter = `---\nincome: ${summary.income}\nexpense: ${summary.expense}\nnetAsset: ${summary.netAsset}\n${properties}---\n`
+  const heading = `\n${kept?.before || `## ${yearMonth}`}\n\n`
+  const rows = [...transactions.map(formatRow), ...(kept?.unreadable ?? [])].join('\n')
+  const after = kept?.after ? `\n${kept.after}\n` : ''
+  return frontmatter + heading + TABLE_HEADER + (rows ? '\n' + rows : '') + '\n' + after
 }
 
 // ─── Validation Helpers (pure functions) ─────────────────────────────────────
@@ -185,7 +231,7 @@ export function detectDuplicateCharges(
   monthData: Map<string, Transaction[]>,
   subscriptions: readonly Subscription[],
 ): DuplicateChargeIssue[] {
-  const names = new Set(subscriptions.map(s => s.name))
+  const names = new Set(subscriptions.map(s => cellText(s.name)))
   const issues: DuplicateChargeIssue[] = []
   for (const [yearMonth, txs] of [...monthData].sort(([a], [b]) => a.localeCompare(b))) {
     const groups = new Map<string, Transaction[]>()
@@ -514,13 +560,15 @@ export class WalletFile {
   /**
    * Edits a month file in one step against its current content (vault.process),
    * so rows that Sync wrote in meanwhile are kept. `edit` gets the month's rows
-   * and returns the new rows, or null to leave the file as it is. It must not
+   * and returns the new rows, or null to leave the file as it is. Everything else
+   * in the file, unreadable rows included, is kept. It must not
    * have side effects other than recording what it saw: it can run twice.
    */
   private async modifyMonth(yearMonth: string, edit: (transactions: Transaction[]) => Transaction[] | null): Promise<void> {
     const apply = (data: string): string => {
-      const updated = edit(parseMonthFile(data))
-      return updated === null ? data : buildMonthContent(yearMonth, updated, this.computeSummary(updated))
+      const { transactions, ...kept } = splitMonthFile(data)
+      const updated = edit(transactions)
+      return updated === null ? data : buildMonthContent(yearMonth, updated, this.computeSummary(updated), kept)
     }
     const path = this.monthFilePath(yearMonth)
     const file = this.app.vault.getFileByPath(path)
@@ -742,6 +790,9 @@ export class WalletFile {
       const ym = file.basename
       const transactions = parseMonthFile(content)
       monthData.set(ym, transactions)
+
+      const rows = findUncountedRows(content)
+      if (rows.length > 0) issues.push({ type: 'unreadableRows', yearMonth: ym, rows } satisfies UnreadableRowsIssue)
 
       const fm = parseFrontmatter(content)
       if (fm.income !== undefined && fm.expense !== undefined && fm.netAsset !== undefined) {

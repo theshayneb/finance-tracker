@@ -155,6 +155,8 @@ You can edit the Markdown files directly in Obsidian. Follow the column format e
 - Use `-` for unused columns (not empty)
 - Amount must be a plain number (no currency symbols or commas)
 - Refunds are stored as `expense` rows with a negative amount
+- Write a `|` inside text as `\|`, e.g. `[[Dinner\|dinner out]]`
+- Don't leave blank lines inside the table: rows below one aren't read
 - `CreatedAt` is auto-assigned when writing through the UI — do not edit it manually, as it is used for stable same-date ordering
 
-After manual edits, PennyWallet will re-read the file on the next view render. The frontmatter cache will be updated automatically on the next transaction write to that month.
+After manual edits, PennyWallet will re-read the file on the next view render. The frontmatter cache will be updated automatically on the next transaction write to that month. Rows it can't read, and any other text or properties in the file, are kept as they are; the **Validate data** command lists the rows it couldn't read.

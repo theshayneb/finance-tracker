@@ -176,4 +176,11 @@ export interface DuplicateChargeIssue {
   transactions: Transaction[]
 }
 
-export type ValidationIssue = FrontmatterIssue | DuplicateChargeIssue
+/** Table lines that aren't counted because they can't be read. Flagged and kept, never changed. */
+export interface UnreadableRowsIssue {
+  type: 'unreadableRows'
+  yearMonth: string
+  rows: string[]
+}
+
+export type ValidationIssue = FrontmatterIssue | DuplicateChargeIssue | UnreadableRowsIssue

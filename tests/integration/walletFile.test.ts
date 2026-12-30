@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { WalletFile, parseMonthFile, parseFrontmatter } from '../../src/io/WalletFile'
 import { DEFAULT_CONFIG } from '../../src/types'
+import { hasMatchingCharge } from '../../src/subscriptions'
 import { createMockApp } from '../helpers/mockApp'
 import type { Transaction } from '../../src/types'
 
@@ -440,5 +441,86 @@ describe('findTransactionsByTag', () => {
     const wf = new WalletFile(app)
     await wf.loadConfig()
     expect(await wf.findTransactionsByTag('  ')).toEqual([])
+  })
+})
+
+// ── | in text, and content the plugin can't read ──────────────────────────────
+
+describe('| in text', () => {
+  const PATH = 'Ledgers/2026-04.md'
+  const LINK = '[[Dinner|dinner out]]'
+
+  it('survives saving, later saves, editing and deleting', async () => {
+    const { wf, store } = await makeWalletFile()
+    await wf.writeTransaction({ ...EXPENSE, note: LINK, budget: 'Food|Fun', tags: ['a|b'] }, '2026-04')
+    expect(store.get(PATH)).toContain('[[Dinner\\|dinner out]]')
+    await wf.writeTransaction({ ...EXPENSE, note: 'Other' }, '2026-04')
+
+    const saved = (await wf.readMonth('2026-04')).find(tx => tx.note === LINK)!
+    expect(saved).toMatchObject({ amount: 150, budget: 'Food|Fun', tags: ['a|b'] })
+
+    await wf.updateTransaction(saved, '2026-04', { ...saved, amount: 90 }, '2026-04')
+    const edited = (await wf.readMonth('2026-04')).find(tx => tx.note === LINK)!
+    expect(edited.amount).toBe(90)
+    await wf.deleteTransaction(edited, '2026-04')
+    expect((await wf.readMonth('2026-04')).map(tx => tx.note)).toEqual(['Other'])
+  })
+
+  it.each([
+    ['[[Dinner\\|dinner out]]', LINK],
+    ['a || b |', 'a || b |'],
+    ['ends in \\', 'ends in \\'],
+    ['two\nlines', 'two lines'],
+    ['  ', ''],
+  ])('writes %j as one readable row', async (note, read) => {
+    const { wf } = await makeWalletFile()
+    await wf.writeTransaction({ ...EXPENSE, note }, '2026-04')
+    expect((await wf.readMonth('2026-04')).map(tx => tx.note)).toEqual([read])
+  })
+
+  it("recognises a subscription's charge when its name has a |", async () => {
+    const { wf } = await makeWalletFile()
+    const charge = { ...EXPENSE, note: '[[TV\\|Streaming]]' }
+    await wf.writeTransaction(charge, '2026-04')
+    expect(hasMatchingCharge(await wf.readMonth('2026-04'), charge)).toBe(true)
+  })
+})
+
+describe('saving a month file', () => {
+  const PATH = 'Ledgers/2026-04.md'
+  const BROKEN = '| 04/02 | expense | Default Wallet | - | - | food | [[Dinner|dinner out]] | - | 80 | - |'
+  const TABLE = '| Date | Type | Wallet | From | To | Category | Note | Tags | Amount | CreatedAt | Budget |\n| ---- | :--- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+
+  it('keeps unreadable rows, other text and other properties, however often it saves', async () => {
+    const { wf, store } = await makeWalletFile({
+      [PATH]: `---\nincome: 0\ntags:\n  - money\nexpense: 0\nnetAsset: 0\n---\n\n## April\n\nMy intro\n\n${TABLE}\n${BROKEN}\n\nMy thoughts\n\n- one\n`,
+    })
+    await wf.writeTransaction(EXPENSE, '2026-04')
+    const once = store.get(PATH)!
+    for (const kept of ['tags:\n  - money\n---', '## April\n\nMy intro\n\n| Date', `\n${BROKEN}\n\nMy thoughts\n\n- one\n`]) {
+      expect(once).toContain(kept)
+    }
+    expect(once).not.toContain('| ---- |')
+    expect(once).toContain('expense: 150')
+    await wf.recalculateFrontmatter('2026-04')
+    expect(store.get(PATH)).toBe(once)
+  })
+
+  it("keeps a note that has a month's name but no table", async () => {
+    const { wf, store } = await makeWalletFile({ [PATH]: 'Just my plans\r\nfor April\r\n' })
+    await wf.bootstrapFrontmatter()
+    expect(store.get(PATH)).toContain('Just my plans\nfor April')
+  })
+
+  it('reports unreadable rows and rows below a gap', async () => {
+    const lost = '| 04/03 | expense | Default Wallet | - | - | food | b | - | 20 | - |'
+    const { wf } = await makeWalletFile({ [PATH]: `${TABLE}\n${BROKEN}\n\n${lost}\n\nText\n` })
+    expect(await wf.validateAllData()).toEqual([{ type: 'unreadableRows', yearMonth: '2026-04', rows: [BROKEN, lost] }])
+  })
+
+  it('reports nothing for a normal file', async () => {
+    const { wf } = await makeWalletFile()
+    await wf.writeTransaction(EXPENSE, '2026-04')
+    expect(await wf.validateAllData()).toEqual([])
   })
 })
