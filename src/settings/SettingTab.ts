@@ -9,13 +9,18 @@ import { saveSubscription } from '../subscriptionRecorder'
 import { backgroundTasksEnabled, setBackgroundTasksEnabled } from '../device'
 import { formatAmount } from '../utils'
 import { t, tn, translateCategory } from '../i18n'
+import { FoldingHeadings } from './headings'
 
 export class PennyWalletSettingTab extends PluginSettingTab {
   private walletFile: WalletFile
+  private headings: FoldingHeadings
 
   constructor(app: App, plugin: Plugin, walletFile: WalletFile) {
     super(app, plugin)
     this.walletFile = walletFile
+    this.headings = new FoldingHeadings(app, ['advanced'], {
+      expand: t('settings.expandAll'), collapse: t('settings.collapseAll'), more: t('settings.more'),
+    })
   }
 
   display(restoreScrollTop?: number): void {
@@ -23,12 +28,14 @@ export class PennyWalletSettingTab extends PluginSettingTab {
     containerEl.empty()
 
     // Spending on one account only: no account, income or transfer settings.
-    this.renderThisDevice()
-    this.renderGeneral()
-    this.renderBudgets()
-    this.renderSubscriptions()
-    this.renderTags()
-    this.renderCategories()
+    this.headings.begin(containerEl)
+    const part = (key: string, name: string, desc = '') => this.headings.add(containerEl, key, name, { desc })
+    this.renderThisDevice(part('device', t('settings.thisDevice'), t('settings.thisDeviceDesc')))
+    this.renderBudgets(part('budgets', t('settings.budgets'), t('settings.budgetsDesc')))
+    this.renderSubscriptions(part('subscriptions', t('settings.subscriptions'), t('settings.subscriptionsDesc')))
+    this.renderTags(part('tags', t('settings.tags'), t('settings.tagsDesc')))
+    this.renderCategories(part('categories', t('settings.customCategories'), t('settings.categoriesDesc')))
+    this.renderAdvanced(part('advanced', t('settings.advanced')))
 
     if (restoreScrollTop !== undefined) {
       const scrollEl = containerEl.closest<HTMLElement>('.vertical-tab-content')
@@ -41,12 +48,7 @@ export class PennyWalletSettingTab extends PluginSettingTab {
   }
 
   /** Settings kept in this device's local storage, not in the synced data.json. */
-  private renderThisDevice() {
-    const { containerEl } = this
-    new Setting(containerEl)
-      .setName(t('settings.thisDevice'))
-      .setDesc(t('settings.thisDeviceDesc'))
-      .setHeading()
+  private renderThisDevice(containerEl: HTMLElement) {
     const group = containerEl.createDiv('pw-settings-group')
     new Setting(group)
       .setName(t('settings.backgroundTasks'))
@@ -59,11 +61,9 @@ export class PennyWalletSettingTab extends PluginSettingTab {
         }))
   }
 
-  private renderGeneral() {
+  /** What affects the whole plugin and is rarely changed. */
+  private renderAdvanced(containerEl: HTMLElement) {
     const config = this.walletFile.getConfig()
-    const { containerEl } = this
-
-    new Setting(containerEl).setName(t('settings.general')).setHeading()
 
     const group = containerEl.createDiv('pw-settings-group')
 
@@ -103,32 +103,6 @@ export class PennyWalletSettingTab extends PluginSettingTab {
           await this.walletFile.saveConfig()
         }),
       )
-
-    new Setting(group)
-      .setName(t('settings.followUpTag'))
-      .setDesc(t('settings.followUpTagDesc'))
-      .addText(text => {
-        text.setPlaceholder(t('settings.followUpTagPlaceholder')).setValue(config.followUpTag ?? '')
-        text.inputEl.addEventListener('change', () => {
-          const tag = text.getValue().trim().replace(/^#/, '')
-          text.setValue(tag)
-          this.walletFile.updateConfig({ followUpTag: tag })
-          void this.walletFile.saveConfig().then(() => this.app.workspace.trigger('penny-wallet-mod:refresh'))
-        })
-      })
-
-    new Setting(group)
-      .setName(t('settings.chartExcludedTags'))
-      .setDesc(t('settings.chartExcludedTagsDesc'))
-      .addText(text => {
-        text.setPlaceholder(t('settings.chartExcludedTagsPlaceholder')).setValue((config.chartExcludedTags ?? []).join(', '))
-        text.inputEl.addEventListener('change', () => {
-          const tags = [...new Set(text.getValue().split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean))]
-          text.setValue(tags.join(', '))
-          this.walletFile.updateConfig({ chartExcludedTags: tags })
-          void this.walletFile.saveConfig().then(() => this.app.workspace.trigger('penny-wallet-mod:refresh'))
-        })
-      })
   }
 
   private async saveBudgets(budgets: Budget[]): Promise<void> {
@@ -137,13 +111,7 @@ export class PennyWalletSettingTab extends PluginSettingTab {
     this.app.workspace.trigger('penny-wallet-mod:refresh')
   }
 
-  private renderBudgets() {
-    const { containerEl } = this
-    new Setting(containerEl)
-      .setName(t('settings.budgets'))
-      .setDesc(t('settings.budgetsDesc'))
-      .setHeading()
-
+  private renderBudgets(containerEl: HTMLElement) {
     const budgets = this.walletFile.getConfig().budgets ?? []
     const group = containerEl.createDiv('pw-settings-group pw-budget-list')
     if (budgets.length === 0) {
@@ -249,15 +217,9 @@ export class PennyWalletSettingTab extends PluginSettingTab {
     this.app.workspace.trigger('penny-wallet-mod:refresh')
   }
 
-  private renderSubscriptions() {
-    const { containerEl } = this
+  private renderSubscriptions(containerEl: HTMLElement) {
     const config = this.walletFile.getConfig()
     const dp = config.decimalPlaces ?? 0
-    new Setting(containerEl)
-      .setName(t('settings.subscriptions'))
-      .setDesc(t('settings.subscriptionsDesc'))
-      .setHeading()
-
     const subs = [...(config.subscriptions ?? [])].sort((a, b) =>
       (nextChargeDate(a) ?? '').localeCompare(nextChargeDate(b) ?? '') || a.name.localeCompare(b.name))
     const group = containerEl.createDiv('pw-settings-group pw-subscription-list')
@@ -328,13 +290,40 @@ export class PennyWalletSettingTab extends PluginSettingTab {
     }).open()
   }
 
-  private renderTags() {
-    const { containerEl } = this
-    new Setting(containerEl)
-      .setName(t('settings.tags'))
-      .setDesc(t('settings.tagsDesc'))
-      .setHeading()
-    const cardEl = containerEl.createDiv('pw-card pw-category-card')
+  private renderTags(containerEl: HTMLElement) {
+    this.renderTagList(containerEl.createDiv('pw-card pw-category-card'))
+
+    const config = this.walletFile.getConfig()
+    const group = containerEl.createDiv('pw-settings-group')
+    new Setting(group)
+      .setName(t('settings.followUpTag'))
+      .setDesc(t('settings.followUpTagDesc'))
+      .addText(text => {
+        text.setPlaceholder(t('settings.followUpTagPlaceholder')).setValue(config.followUpTag ?? '')
+        text.inputEl.addEventListener('change', () => {
+          const tag = text.getValue().trim().replace(/^#/, '')
+          text.setValue(tag)
+          this.walletFile.updateConfig({ followUpTag: tag })
+          void this.walletFile.saveConfig().then(() => this.app.workspace.trigger('penny-wallet-mod:refresh'))
+        })
+      })
+
+    const moreGroup = this.headings.more(containerEl, 'tags').createDiv('pw-settings-group')
+    new Setting(moreGroup)
+      .setName(t('settings.chartExcludedTags'))
+      .setDesc(t('settings.chartExcludedTagsDesc'))
+      .addText(text => {
+        text.setPlaceholder(t('settings.chartExcludedTagsPlaceholder')).setValue((config.chartExcludedTags ?? []).join(', '))
+        text.inputEl.addEventListener('change', () => {
+          const tags = [...new Set(text.getValue().split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean))]
+          text.setValue(tags.join(', '))
+          this.walletFile.updateConfig({ chartExcludedTags: tags })
+          void this.walletFile.saveConfig().then(() => this.app.workspace.trigger('penny-wallet-mod:refresh'))
+        })
+      })
+  }
+
+  private renderTagList(cardEl: HTMLElement) {
     const tags = this.walletFile.getConfig().tags ?? []
     if (tags.length === 0) {
       cardEl.createEl('p', { text: t('settings.noTags'), cls: 'pw-settings-empty' })
@@ -360,14 +349,9 @@ export class PennyWalletSettingTab extends PluginSettingTab {
     }
   }
 
-  private renderCategories() {
+  private renderCategories(containerEl: HTMLElement) {
     const config = this.walletFile.getConfig()
-    const { containerEl } = this
 
-    new Setting(containerEl)
-      .setName(t('settings.customCategories'))
-      .setDesc(t('settings.categoriesDesc'))
-      .setHeading()
     const cardEl = containerEl.createDiv('pw-card pw-category-card')
 
     const cats = config.options.categories

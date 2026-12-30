@@ -149,7 +149,10 @@ const translations = {
     'calculator.done': '完成',
 
     // Settings
-    'settings.general': '一般設定',
+    'settings.advanced': '進階',
+    'settings.more': '更多',
+    'settings.expandAll': '全部展開',
+    'settings.collapseAll': '全部收合',
     'settings.folderName': '資料夾名稱',
     'settings.folderNameDesc': '存放記帳檔案的資料夾（相對於 Vault 根目錄）',
     'settings.defaultWallet': '預設帳戶',
@@ -466,7 +469,10 @@ const translations = {
     'calculator.err.divideByZero': 'Cannot divide by 0',
     'calculator.done': 'Done',
 
-    'settings.general': 'General',
+    'settings.advanced': 'Advanced',
+    'settings.more': 'More',
+    'settings.expandAll': 'Expand all',
+    'settings.collapseAll': 'Collapse all',
     'settings.folderName': 'Folder name',
     'settings.folderNameDesc': 'Folder to store penny-wallet files (relative to vault root)',
     'settings.defaultWallet': 'Default account',

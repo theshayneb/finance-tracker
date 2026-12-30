@@ -2,6 +2,13 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.62] - 2026-12-29
+
+### Changed
+
+- The settings page has the same layout as the owner's other plugins. Every setting is still there, and nothing you've set changes. Every heading folds, and each device remembers which ones you've folded. "Expand all" and "Collapse all" are at the top.
+- The follow-up tag is now under **Tags**, and the tags hidden from the chart under **Tags → More**. Folder name, decimal places and the startup check are under **Advanced**.
+
 ## [0.0.61] - 2026-12-29
 
 Update every device before using `|` in a note: 0.0.60 and older can't read those rows and drop them the next time they save that month.
