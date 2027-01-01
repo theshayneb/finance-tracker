@@ -2,7 +2,7 @@ import { App, Events, MarkdownPostProcessorContext, MarkdownRenderChild, TAbstra
 import { WalletFile } from '../io/WalletFile'
 import { t, tn, formatYearMonth } from '../i18n'
 import { currentYearMonth } from '../utils'
-import { computeBudgetUsage, getMonthProgress, parseBudgetEmbed } from '../budget'
+import { computeBudgetUsage, getBudgetProgress, isYearly, parseBudgetEmbed } from '../budget'
 import { renderBudgetProgress } from './budgetComponents'
 
 export const BUDGET_EMBED_LANG = 'finance-budget'
@@ -54,16 +54,20 @@ export class BudgetEmbed extends MarkdownRenderChild {
       return
     }
 
-    const transactions = await this.walletFile.readMonth(yearMonth)
+    const transactions = isYearly(budget)
+      ? await this.walletFile.readYear(yearMonth.slice(0, 4))
+      : await this.walletFile.readMonth(yearMonth)
     const [usage] = computeBudgetUsage([budget], transactions)
     const dp = this.walletFile.getConfig().decimalPlaces ?? 0
-    const row = renderBudgetProgress(el, usage, dp, getMonthProgress(yearMonth))
+    const row = renderBudgetProgress(el, usage, dp, getBudgetProgress(budget, yearMonth))
     row.addClass('pw-budget-row')
     row.setAttribute('role', 'button')
     row.tabIndex = 0
     row.setAttribute('aria-label', tn('embed.openBudget', { name: budget.name }))
-    if (fixedMonth && fixedMonth !== currentYearMonth()) {
-      row.querySelector('.pw-budget-name')?.appendText(` · ${formatYearMonth(yearMonth, 'short')}`)
+    // Pinned to another period: say which (a yearly budget covers the whole year)
+    const year = yearMonth.slice(0, 4)
+    if (isYearly(budget) ? year !== currentYearMonth().slice(0, 4) : fixedMonth && fixedMonth !== currentYearMonth()) {
+      row.querySelector('.pw-budget-name')?.appendText(` · ${isYearly(budget) ? year : formatYearMonth(yearMonth, 'short')}`)
     }
 
     const open = () => this.openBudget(budget.name, yearMonth)

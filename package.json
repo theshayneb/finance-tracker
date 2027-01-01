@@ -1,6 +1,6 @@
 {
   "name": "penny-wallet",
-  "version": "0.0.62",
+  "version": "0.0.63",
   "description": "Personal finance tracker Obsidian plugin",
   "main": "main.js",
   "scripts": {

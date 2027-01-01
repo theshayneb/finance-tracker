@@ -615,6 +615,12 @@ export class WalletFile {
     return parseMonthFile(content)
   }
 
+  /** Every transaction of a calendar year ("yyyy"), for yearly budgets. */
+  async readYear(year: string): Promise<Transaction[]> {
+    const months = this.getAllYearMonths().filter(ym => ym.startsWith(`${year}-`))
+    return (await Promise.all(months.map(ym => this.readMonth(ym)))).flat()
+  }
+
   async readMonthSummary(yearMonth: string): Promise<MonthSummary | null> {
     const content = await this.readMonthFile(yearMonth)
     if (!content) return null

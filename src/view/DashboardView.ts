@@ -2,7 +2,7 @@ import { Events, ItemView, ViewStateResult, WorkspaceLeaf } from 'obsidian'
 import { WalletFile } from '../io/WalletFile'
 import { t, formatMonthLabel, formatYearMonth, translateCategory } from '../i18n'
 import { currentYearMonth } from '../utils'
-import { computeBudgetUsage, getMonthProgress } from '../budget'
+import { computeBudgetUsage, getBudgetProgress, isYearly } from '../budget'
 import { renderBudgetProgress } from './budgetComponents'
 import { renderCard } from './components'
 import { Transaction, TransactionType } from '../types'
@@ -69,9 +69,11 @@ export class DashboardView extends ItemView {
     const months = getMonthRangeEndingAt(this.currentYearMonth, 6)
 
     const followUpTag = (this.walletFile.getConfig().followUpTag ?? '').trim()
-    const [monthTransactions, followUps] = await Promise.all([
+    const hasYearlyBudget = (this.walletFile.getConfig().budgets ?? []).some(isYearly)
+    const [monthTransactions, followUps, yearTransactions] = await Promise.all([
       Promise.all(months.map(ym => this.walletFile.readMonth(ym))),
       followUpTag ? this.walletFile.findTransactionsByTag(followUpTag) : Promise.resolve(null),
+      hasYearlyBudget ? this.walletFile.readYear(this.currentYearMonth.slice(0, 4)) : Promise.resolve(undefined),
     ])
     // months ends at the selected month
     const transactions = monthTransactions[monthTransactions.length - 1]
@@ -106,7 +108,7 @@ export class DashboardView extends ItemView {
     const hasBudgets = (this.walletFile.getConfig().budgets ?? []).length > 0
     if (hasBudgets || followUps) {
       const topRow = gridLeft.createDiv('pw-left-top')
-      if (hasBudgets) this.renderBudgets(topRow, transactions, dp)
+      if (hasBudgets) this.renderBudgets(topRow, transactions, yearTransactions, dp)
       if (followUps) {
         renderFollowUpsCard(topRow, {
           app: this.app, walletFile: this.walletFile, tag: followUpTag, items: followUps, dp,
@@ -153,12 +155,11 @@ export class DashboardView extends ItemView {
 
   }
 
-  private renderBudgets(parent: HTMLElement, transactions: Transaction[], dp: 0 | 2) {
+  private renderBudgets(parent: HTMLElement, transactions: Transaction[], yearTransactions: Transaction[] | undefined, dp: 0 | 2) {
     const budgets = this.walletFile.getConfig().budgets ?? []
     const card = renderCard(parent, { title: t('dash.budgets'), className: 'pw-budget-card pw-dash-budget-card' })
-    const progress = getMonthProgress(this.currentYearMonth)
-    for (const usage of computeBudgetUsage(budgets, transactions)) {
-      const row = renderBudgetProgress(card, usage, dp, progress)
+    for (const usage of computeBudgetUsage(budgets, transactions, yearTransactions)) {
+      const row = renderBudgetProgress(card, usage, dp, getBudgetProgress(usage.budget, this.currentYearMonth))
       row.addClass('pw-budget-row')
       row.dataset['testid'] = 'budget-row'
       row.setAttribute('role', 'button')

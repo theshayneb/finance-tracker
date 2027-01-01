@@ -1,11 +1,12 @@
 import { tn, t } from '../i18n'
 import { formatAmount } from '../utils'
-import type { BudgetUsage, MonthProgress } from '../budget'
+import { isYearly, type BudgetUsage, type MonthProgress } from '../budget'
 
 /**
  * Budget name, "spent of amount", a progress bar and the left/over line.
- * With `progress` (current month only) a marker shows how much of the month
- * has passed, so spending ahead of pace is visible at a glance.
+ * With `progress` (current month only; current year for a yearly budget) a
+ * marker shows how much of the period has passed, so spending ahead of pace is
+ * visible at a glance.
  */
 export function renderBudgetProgress(
   container: HTMLElement,
@@ -17,7 +18,8 @@ export function renderBudgetProgress(
   const el = container.createDiv('pw-budget-progress' + (over ? ' is-over' : ''))
 
   const head = el.createDiv('pw-budget-row-head')
-  head.createSpan({ text: usage.budget.name, cls: 'pw-budget-name' })
+  const nameEl = head.createSpan({ text: usage.budget.name, cls: 'pw-budget-name' })
+  if (isYearly(usage.budget)) nameEl.createSpan({ text: t('budget.yearly'), cls: 'pw-budget-period-chip' })
   head.createSpan({
     text: tn('dash.budgetSpentOf', {
       spent: formatAmount(usage.spent, dp),

@@ -11,6 +11,7 @@ export class Control {
 	toggleEl: HTMLElement;
 	extraSettingsEl: HTMLElement;
 	buttonEl: HTMLElement;
+	selectEl: HTMLElement;
 	options: Record<string, string> = {};
 	constructor(public kind: string, parent: HTMLElement) {
 		this.inputEl = parent.createEl(kind === 'dropdown' ? 'select' as 'input' : 'input');
@@ -18,6 +19,7 @@ export class Control {
 		this.toggleEl = this.inputEl;
 		this.extraSettingsEl = this.inputEl;
 		this.buttonEl = this.inputEl;
+		this.selectEl = this.inputEl;
 	}
 	setValue(v: unknown) { this.value = v; return this; }
 	getValue() { return this.value; }

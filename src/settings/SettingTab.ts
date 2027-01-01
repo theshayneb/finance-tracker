@@ -2,8 +2,8 @@ import { App, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian'
 import { WalletFile } from '../io/WalletFile'
 import { ConfirmModal } from '../modal/ConfirmModal'
 import { SubscriptionModal } from '../modal/SubscriptionModal'
-import { Budget, Subscription } from '../types'
-import { validateBudgetName } from '../budget'
+import { Budget, BudgetPeriod, Subscription } from '../types'
+import { isYearly, validateBudgetName } from '../budget'
 import { monthlyCost, nextChargeDate } from '../subscriptions'
 import { saveSubscription } from '../subscriptionRecorder'
 import { backgroundTasksEnabled, setBackgroundTasksEnabled } from '../device'
@@ -159,6 +159,17 @@ export class PennyWalletSettingTab extends PluginSettingTab {
           budget.amount = amount
         })
       })
+      setting.addDropdown(drop => {
+        drop.selectEl.addClass('pw-budget-period-select')
+        drop.addOption('monthly', t('budget.monthly'))
+        drop.addOption('yearly', t('budget.yearly'))
+        drop.setValue(isYearly(budget) ? 'yearly' : 'monthly')
+        drop.onChange((value) => {
+          const current = this.walletFile.getConfig().budgets ?? []
+          void this.saveBudgets(current.map(b => b.name === budget.name ? withPeriod(b, value as BudgetPeriod) : b))
+          budget.period = value as BudgetPeriod
+        })
+      })
       setting.addButton(btn => btn
         .setButtonText(t('ui.delete'))
         .setWarning()
@@ -187,6 +198,12 @@ export class PennyWalletSettingTab extends PluginSettingTab {
       type: 'number', placeholder: '0', cls: 'pw-add-wallet-input', attr: { min: '0' },
     })
 
+    const periodField = formEl.createDiv('pw-add-wallet-field')
+    periodField.createEl('label', { text: t('settings.budgetPeriod'), cls: 'pw-setting-input-subtitle' })
+    const periodSelect = periodField.createEl('select', { cls: 'pw-add-wallet-input dropdown' })
+    periodSelect.createEl('option', { value: 'monthly', text: t('budget.monthly') })
+    periodSelect.createEl('option', { value: 'yearly', text: t('budget.yearly') })
+
     const submitRow = cardEl.createDiv('pw-add-wallet-submit')
     const addBtn = submitRow.createEl('button', { text: t('settings.addBudget'), cls: 'mod-cta' })
 
@@ -198,7 +215,7 @@ export class PennyWalletSettingTab extends PluginSettingTab {
       if (err) { new Notice(t(err)); return }
       if (!Number.isFinite(amount) || amount < 0) { new Notice(t('err.budgetAmountInvalid')); return }
       const scrollTop = this.getSettingsScrollTop()
-      await this.saveBudgets([...current, { name, amount }])
+      await this.saveBudgets([...current, withPeriod({ name, amount }, periodSelect.value as BudgetPeriod)])
       new Notice(tn('notice.budgetAdded', { name }))
       this.display(scrollTop)
     }
@@ -447,4 +464,10 @@ export class PennyWalletSettingTab extends PluginSettingTab {
       if (e.key === 'Enter') addBtn.click()
     })
   }
+}
+
+/** A monthly budget is stored without a period, as budgets were before yearly ones existed. */
+function withPeriod(budget: Budget, period: BudgetPeriod): Budget {
+  const { period: _old, ...rest } = budget
+  return period === 'yearly' ? { ...rest, period } : rest
 }

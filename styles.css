@@ -2774,6 +2774,22 @@ select.pw-add-wallet-input {
   width: 120px;
 }
 
+.pw-budget-row-setting .pw-budget-period-select {
+  width: auto;
+}
+
+/* "Yearly" next to a yearly budget's name */
+.pw-budget-period-chip {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: normal;
+  vertical-align: middle;
+  background: var(--pw-neutral-tint);
+  color: var(--text-muted);
+}
+
 /* ── Budgets tab ── */
 
 .pw-budget-view {

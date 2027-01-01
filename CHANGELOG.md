@@ -2,6 +2,18 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.63] - 2027-01-01
+
+### Added
+
+- Yearly budgets. In **Settings → Budgets**, each budget now has **Monthly** or **Yearly** (new budgets too). A yearly budget, such as Christmas gifts, counts every expense assigned to it from January to December and starts again each January. Existing budgets stay monthly.
+- A yearly budget shows "Yearly" next to its name. Its "today" marker shows how far through the year you are, and the per-day figure on the Budgets page spreads what's left over the days left in the year. On the Budgets page its recent transactions come from the whole year, and its button opens this month's transactions.
+- A `finance-budget` block for a yearly budget shows that year's spending.
+
+### Changed
+
+- The totals at the top of the Budgets page (budgeted, spent, left) count monthly budgets only. Expenses assigned to a yearly budget aren't counted as unbudgeted.
+
 ## [0.0.62] - 2026-12-29
 
 ### Changed

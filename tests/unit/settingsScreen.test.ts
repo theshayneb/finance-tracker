@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '../dom'
 import { describe, expect, it, vi } from 'vitest'
-import { settingsPage } from '../obsidian-settings'
+import { controls, settingsPage } from '../obsidian-settings'
 import { setLocale } from '../../src/i18n'
 import { PennyWalletSettingTab } from '../../src/settings/SettingTab'
 
@@ -38,7 +38,7 @@ describe('settings screen', () => {
     const { el, page } = setup()
     expect(page.rows()).toEqual({
       'This device': ['Run background tasks on this device'],
-      'Budgets': ['text, text, button'],
+      'Budgets': ['text, text, dropdown, button'],
       'Subscriptions and bills': ['Music', 'button', 'Days of notice'],
       'Tags': ['Follow-up tag'],
       'Tags > More': ['Tags hidden from the tag chart'],
@@ -59,6 +59,18 @@ describe('settings screen', () => {
     expect(page.headings(true)).toEqual(['Budgets'])
     page.expandAll()
     expect(page.headings(false)).toEqual([])
+  })
+
+  it('a budget can be made yearly, and monthly again (stored without a period)', async () => {
+    const { el, updates } = setup()
+    const row = el.querySelector('.pw-budget-row-setting')!
+    const period = controls.get(row)!.find(c => c.kind === 'dropdown')!
+    expect(period.options).toEqual({ monthly: 'Monthly', yearly: 'Yearly' })
+    expect(period.value).toBe('monthly')
+    await period.use('yearly')
+    expect(updates[updates.length - 1]).toEqual({ budgets: [{ name: 'Trips', amount: 100, period: 'yearly' }] })
+    await period.use('monthly')
+    expect(updates[updates.length - 1]).toEqual({ budgets: [{ name: 'Trips', amount: 100 }] })
   })
 
   it('saves a setting that moved', async () => {

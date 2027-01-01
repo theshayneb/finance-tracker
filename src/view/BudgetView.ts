@@ -3,7 +3,7 @@ import { WalletFile } from '../io/WalletFile'
 import { t, tn, translateCategory } from '../i18n'
 import { currentYearMonth, formatAmount } from '../utils'
 import { Transaction } from '../types'
-import { computeBudgetTotals, computeBudgetUsage, getMonthProgress, type BudgetUsage, type MonthProgress } from '../budget'
+import { computeBudgetTotals, computeBudgetUsage, getBudgetProgress, isYearly, type BudgetUsage, type MonthProgress } from '../budget'
 import { createMetric, renderCard } from './components'
 import { renderBudgetProgress } from './budgetComponents'
 import { renderSharedHeader, switchView } from './SharedHeader'
@@ -48,7 +48,11 @@ export class BudgetView extends ItemView {
 
   async render() {
     const { contentEl } = this
-    const transactions = await this.walletFile.readMonth(this.currentYearMonth)
+    const hasYearlyBudget = (this.walletFile.getConfig().budgets ?? []).some(isYearly)
+    const [transactions, yearTransactions] = await Promise.all([
+      this.walletFile.readMonth(this.currentYearMonth),
+      hasYearlyBudget ? this.walletFile.readYear(this.currentYearMonth.slice(0, 4)) : Promise.resolve(undefined),
+    ])
     const savedScroll = contentEl.scrollTop
     contentEl.empty()
     contentEl.addClass('pw-budget-view')
@@ -73,9 +77,8 @@ export class BudgetView extends ItemView {
       return
     }
 
-    const usages = computeBudgetUsage(budgets, transactions)
+    const usages = computeBudgetUsage(budgets, transactions, yearTransactions)
     const totals = computeBudgetTotals(usages, transactions)
-    const progress = getMonthProgress(this.currentYearMonth)
 
     const metricsEl = contentEl.createDiv('pw-metrics')
     createMetric(metricsEl, t('budget.totalBudgeted'), totals.budgeted, 'neutral', { dp })
@@ -86,7 +89,9 @@ export class BudgetView extends ItemView {
     const body = contentEl.createDiv('pw-budget-body')
     const grid = body.createDiv('pw-budget-grid')
     for (const usage of usages) {
-      this.renderBudgetCard(grid, usage, transactions, dp, progress)
+      const yearly = isYearly(usage.budget)
+      this.renderBudgetCard(grid, usage, yearly ? yearTransactions ?? transactions : transactions, dp,
+        getBudgetProgress(usage.budget, this.currentYearMonth))
     }
 
     if (totals.unbudgetedCount > 0) {
@@ -144,8 +149,9 @@ export class BudgetView extends ItemView {
         cls: 'pw-budget-tx-amount' + (tx.amount < 0 ? ' is-refund' : ''),
       })
     }
+    // The Transactions view shows one month: for a yearly budget it opens this month's
     const viewAll = card.createEl('button', {
-      text: tn('budget.viewAll', { count: String(assigned.length) }),
+      text: isYearly(usage.budget) ? t('budget.viewThisMonth') : tn('budget.viewAll', { count: String(assigned.length) }),
       cls: 'pw-budget-view-all',
     })
     viewAll.addEventListener('click', () => { void this.openDetailWithBudget(usage.budget.name) })

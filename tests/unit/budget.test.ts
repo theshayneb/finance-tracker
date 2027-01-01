@@ -112,3 +112,54 @@ describe('parseBudgetEmbed', () => {
     expect(parseBudgetEmbed('')).toEqual({ name: '', yearMonth: null })
   })
 })
+
+import { getBudgetProgress, getYearProgress, isYearly } from '../../src/budget'
+
+describe('yearly budgets', () => {
+  const rent: Budget = { name: 'Rent', amount: 750 }
+  const gifts: Budget = { name: 'Gifts', amount: 600, period: 'yearly' }
+  const month: Transaction[] = [
+    tx({ date: '12/01', amount: 750, budget: 'Rent' }),
+    tx({ date: '12/05', amount: 100, budget: 'Gifts' }),
+  ]
+  const year: Transaction[] = [
+    ...month,
+    tx({ date: '11/01', amount: 750, budget: 'Rent' }),
+    tx({ date: '11/20', amount: 200, budget: 'Gifts' }),
+  ]
+
+  it('a budget without a period is monthly', () => {
+    expect(isYearly(rent)).toBe(false)
+    expect(isYearly(gifts)).toBe(true)
+  })
+
+  it('monthly budgets count the month, yearly ones the whole year', () => {
+    const [r, g] = computeBudgetUsage([rent, gifts], month, year)
+    expect(r.spent).toBe(750)
+    expect(g.spent).toBe(300)
+    expect(g.remaining).toBe(300)
+  })
+
+  it('without the year, a yearly budget falls back to the month', () => {
+    expect(computeBudgetUsage([gifts], month)[0].spent).toBe(100)
+  })
+
+  it('page totals count monthly budgets only, and yearly-budget expenses are not unbudgeted', () => {
+    const usages = computeBudgetUsage([rent, gifts], month, year)
+    const totals = computeBudgetTotals(usages, month)
+    expect(totals.budgeted).toBe(750)
+    expect(totals.spent).toBe(750)
+    expect(totals.unbudgetedCount).toBe(0)
+  })
+
+  it('progress follows the year for a yearly budget', () => {
+    const today = new Date(2026, 6, 2) // Jul 2: day 183 of 365
+    const p = getYearProgress('2026-07', today)!
+    expect(p.daysLeft).toBe(183)
+    expect(p.elapsedRatio).toBeCloseTo(183 / 365)
+    expect(getYearProgress('2025-07', today)).toBeNull()
+    expect(getBudgetProgress(gifts, '2026-03', today)?.daysLeft).toBe(183)
+    expect(getBudgetProgress(rent, '2026-07', today)?.daysLeft).toBe(30)
+    expect(getBudgetProgress(rent, '2026-03', today)).toBeNull()
+  })
+})

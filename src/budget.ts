@@ -1,5 +1,10 @@
 import type { Budget, Transaction } from './types'
 
+/** A yearly budget counts January to December; any other is monthly. */
+export function isYearly(budget: Budget): boolean {
+  return budget.period === 'yearly'
+}
+
 export interface BudgetUsage {
   budget: Budget
   spent: number      // expenses minus refunds assigned to this budget
@@ -8,18 +13,28 @@ export interface BudgetUsage {
 }
 
 /**
- * Monthly usage per configured budget. Only expense transactions count;
- * refunds (negative expense amounts) give money back to the budget.
- * Pass the transactions of a single month — budgets reset every month.
+ * Usage per configured budget. Only expense transactions count; refunds
+ * (negative expense amounts) give money back to the budget. Monthly budgets
+ * count `monthTransactions` (one month); yearly ones count `yearTransactions`
+ * (that month's whole calendar year), which defaults to the month's.
  */
-export function computeBudgetUsage(budgets: readonly Budget[], transactions: readonly Transaction[]): BudgetUsage[] {
-  const spentByName = new Map<string, number>()
-  for (const tx of transactions) {
-    if (tx.type !== 'expense' || !tx.budget) continue
-    spentByName.set(tx.budget, (spentByName.get(tx.budget) ?? 0) + tx.amount)
+export function computeBudgetUsage(
+  budgets: readonly Budget[],
+  monthTransactions: readonly Transaction[],
+  yearTransactions: readonly Transaction[] = monthTransactions,
+): BudgetUsage[] {
+  const spentIn = (transactions: readonly Transaction[]) => {
+    const spentByName = new Map<string, number>()
+    for (const tx of transactions) {
+      if (tx.type !== 'expense' || !tx.budget) continue
+      spentByName.set(tx.budget, (spentByName.get(tx.budget) ?? 0) + tx.amount)
+    }
+    return spentByName
   }
+  const monthSpent = spentIn(monthTransactions)
+  const yearSpent = yearTransactions === monthTransactions ? monthSpent : spentIn(yearTransactions)
   return budgets.map(budget => {
-    const spent = spentByName.get(budget.name) ?? 0
+    const spent = (isYearly(budget) ? yearSpent : monthSpent).get(budget.name) ?? 0
     const ratio = budget.amount > 0 ? Math.min(Math.max(spent / budget.amount, 0), 1) : (spent > 0 ? 1 : 0)
     return { budget, spent, remaining: budget.amount - spent, ratio }
   })
@@ -43,11 +58,17 @@ export interface BudgetTotals {
   unbudgetedCount: number
 }
 
+/**
+ * The Budgets page's totals for one month. Budgeted, spent and left count the
+ * monthly budgets only (a yearly amount isn't a month's); expenses assigned to
+ * a yearly budget still count as budgeted, not unbudgeted.
+ */
 export function computeBudgetTotals(
-  usages: readonly BudgetUsage[],
+  allUsages: readonly BudgetUsage[],
   transactions: readonly Transaction[],
 ): BudgetTotals {
-  const names = new Set(usages.map(u => u.budget.name))
+  const names = new Set(allUsages.map(u => u.budget.name))
+  const usages = allUsages.filter(u => !isYearly(u.budget))
   let unbudgetedSpent = 0
   let unbudgetedCount = 0
   for (const tx of transactions) {
@@ -72,6 +93,21 @@ export function getMonthProgress(yearMonth: string, today: Date = new Date()): M
   const daysInMonth = new Date(y, m, 0).getDate()
   const day = today.getDate()
   return { elapsedRatio: day / daysInMonth, daysLeft: daysInMonth - day + 1 }
+}
+
+/** Progress through the year of `yearMonth` as of `today`; null unless it is the current year. */
+export function getYearProgress(yearMonth: string, today: Date = new Date()): MonthProgress | null {
+  const y = Number(yearMonth.slice(0, 4))
+  if (today.getFullYear() !== y) return null
+  const start = Date.UTC(y, 0, 1)
+  const daysInYear = Math.round((Date.UTC(y + 1, 0, 1) - start) / 86_400_000)
+  const day = Math.round((Date.UTC(y, today.getMonth(), today.getDate()) - start) / 86_400_000) + 1
+  return { elapsedRatio: day / daysInYear, daysLeft: daysInYear - day + 1 }
+}
+
+/** The "today" marker for a budget shown for `yearMonth`: the month's, or the year's for a yearly budget. */
+export function getBudgetProgress(budget: Budget, yearMonth: string, today: Date = new Date()): MonthProgress | null {
+  return isYearly(budget) ? getYearProgress(yearMonth, today) : getMonthProgress(yearMonth, today)
 }
 
 /**

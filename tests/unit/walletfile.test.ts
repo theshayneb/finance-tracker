@@ -192,3 +192,18 @@ describe('findTransactionsByTag', () => {
     expect(found.map(f => f.tx.note)).toEqual(['lunch'])
   })
 })
+
+// ── readYear (yearly budgets) ─────────────────────────────────────────────────
+
+describe('readYear', () => {
+  it('reads every month file of that year and no other', async () => {
+    const { app } = createMockApp({
+      [`${FOLDER}/2026-01.md`]: monthFile('2026-01', [{ ...TX, date: '01/02', note: 'jan' }]),
+      [`${FOLDER}/2026-12.md`]: monthFile('2026-12', [{ ...TX, date: '12/02', note: 'dec' }]),
+      [`${FOLDER}/2025-12.md`]: monthFile('2025-12', [{ ...TX, date: '12/02', note: 'old' }]),
+    })
+    const wf = new WalletFile(app)
+    wf.updateConfig({ wallets: [CASH] })
+    expect((await wf.readYear('2026')).map(t => t.note).sort()).toEqual(['dec', 'jan'])
+  })
+})

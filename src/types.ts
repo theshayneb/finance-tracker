@@ -15,9 +15,12 @@ export interface Transaction {
   budget?: string     // expense only; name of a Budget in config.budgets
 }
 
+export type BudgetPeriod = 'monthly' | 'yearly'
+
 export interface Budget {
   name: string
-  amount: number  // monthly amount; resets every month
+  amount: number          // per month, or per calendar year when period is 'yearly'
+  period?: BudgetPeriod   // absent = monthly (budgets saved before yearly ones existed)
 }
 
 export type SubscriptionFrequency = 'monthly' | 'quarterly' | 'yearly'
