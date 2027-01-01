@@ -3,7 +3,7 @@ import { WalletFile } from '../io/WalletFile'
 import { TransactionModal } from '../modal/TransactionModal'
 import { MobileTransactionModal } from '../modal/MobileTransactionModal'
 import { t } from '../i18n'
-import { stepMonth, isAfterCurrentMonth } from '../utils'
+import { isLastPeriod, stepPeriod } from '../utils'
 import { DASHBOARD_VIEW_TYPE } from './DashboardView'
 import { DETAIL_VIEW_TYPE } from './DetailView'
 import { BUDGET_VIEW_TYPE } from './BudgetView'
@@ -17,6 +17,8 @@ export type SharedHeaderOptions = {
   yearMonth: string | null
   onMonthChange?: (newYearMonth: string) => void
   monthDisabled?: boolean
+  /** Show the year only, and step a year at a time (a month that hasn't come yet becomes this month). */
+  yearOnly?: boolean
 }
 
 export function renderSharedHeader(container: HTMLElement, opts: SharedHeaderOptions): void {
@@ -28,17 +30,18 @@ export function renderSharedHeader(container: HTMLElement, opts: SharedHeaderOpt
     const monthDisabled = opts.monthDisabled === true
     if (monthDisabled) monthCell.addClass('is-disabled')
 
+    const yearOnly = opts.yearOnly === true
     const prevBtn = monthCell.createEl('button', { text: '‹', cls: 'pw-nav-btn' })
-    monthCell.createEl('span', { text: ym, cls: 'pw-month-label' })
+    monthCell.createEl('span', { text: yearOnly ? ym.slice(0, 4) : ym, cls: 'pw-month-label' })
     const nextBtn = monthCell.createEl('button', { text: '›', cls: 'pw-nav-btn' })
     prevBtn.disabled = monthDisabled
-    nextBtn.disabled = monthDisabled || isAfterCurrentMonth(stepMonth(ym, 1))
+    nextBtn.disabled = monthDisabled || isLastPeriod(ym, yearOnly)
 
     prevBtn.addEventListener('click', () => {
-      if (!prevBtn.disabled) opts.onMonthChange?.(stepMonth(ym, -1))
+      if (!prevBtn.disabled) opts.onMonthChange?.(stepPeriod(ym, -1, yearOnly))
     })
     nextBtn.addEventListener('click', () => {
-      if (!nextBtn.disabled) opts.onMonthChange?.(stepMonth(ym, 1))
+      if (!nextBtn.disabled) opts.onMonthChange?.(stepPeriod(ym, 1, yearOnly))
     })
   } else {
     monthCell.addClass('is-empty')

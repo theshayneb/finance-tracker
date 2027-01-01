@@ -149,12 +149,12 @@ export class BudgetView extends ItemView {
         cls: 'pw-budget-tx-amount' + (tx.amount < 0 ? ' is-refund' : ''),
       })
     }
-    // The Transactions view shows one month: for a yearly budget it opens this month's
+    // A yearly budget's transactions are the whole year's
     const viewAll = card.createEl('button', {
-      text: isYearly(usage.budget) ? t('budget.viewThisMonth') : tn('budget.viewAll', { count: String(assigned.length) }),
+      text: isYearly(usage.budget) ? t('budget.viewThisYear') : tn('budget.viewAll', { count: String(assigned.length) }),
       cls: 'pw-budget-view-all',
     })
-    viewAll.addEventListener('click', () => { void this.openDetailWithBudget(usage.budget.name) })
+    viewAll.addEventListener('click', () => { void this.openDetailWithBudget(usage.budget.name, isYearly(usage.budget)) })
   }
 
   private openSettings() {
@@ -163,8 +163,8 @@ export class BudgetView extends ItemView {
     setting.openTabById('penny-wallet-mod')
   }
 
-  private async openDetailWithBudget(budget: string) {
+  private async openDetailWithBudget(budget: string, wholeYear: boolean) {
     await switchView(this, DETAIL_VIEW_TYPE,
-      { yearMonth: this.currentYearMonth, filterBudget: budget, resetFilters: true })
+      { yearMonth: this.currentYearMonth, filterBudget: budget, resetFilters: true, wholeYear })
   }
 }

@@ -19,12 +19,14 @@ export class DetailView extends ItemView {
   private filterBudget: string | null = null                // set from the overview's budget card
   private filterTag: string | null = null                   // set from the overview's tag chart
   private filterUntagged = false                            // the tag chart's "Untagged" slice
+  private wholeYear = false                                 // the whole year of currentYearMonth (yearly budgets)
   private catPanelOpen: boolean = false
 
   private viewportCleanup: (() => void) | undefined
 
   // Refs for lightweight list updates (search)
   private cachedTransactions: Transaction[] = []
+  private cachedMonthOf = new Map<Transaction, string>()   // each cached row's month ("yyyy-mm")
   private cachedDp: 0 | 2 = 0
   private listEl: HTMLElement | null = null
   private listWrapEl: HTMLElement | null = null
@@ -49,8 +51,10 @@ export class DetailView extends ItemView {
       this.filterBudget = null
       this.filterTag = null
       this.filterUntagged = false
+      this.wholeYear = false
     }
     if (state?.yearMonth) this.currentYearMonth = state.yearMonth as string
+    if (state?.wholeYear) this.wholeYear = true
     if (typeof state?.filterSearch === 'string') this.filterSearch = state.filterSearch
     if (state?.filterCategory) this.filterCategories = new Set([state.filterCategory as string])
     if (state?.filterBudget) this.filterBudget = state.filterBudget as string
@@ -103,8 +107,11 @@ export class DetailView extends ItemView {
       walletFile: this.walletFile,
       activeView: 'detail',
       yearMonth: this.currentYearMonth,
+      yearOnly: this.wholeYear,
       onMonthChange: (ym) => {
         this.currentYearMonth = ym
+        this.filterDateFrom = null
+        this.filterDateTo = null
         void this.render()
       },
     })
@@ -116,6 +123,13 @@ export class DetailView extends ItemView {
       this.renderFilterRow(filtersWrap)
       this.renderDateRangeRow(filtersWrap)
       this.renderSearchRow(filtersWrap, false)
+    }
+    if (this.wholeYear) {
+      this.renderFilterChip(filtersWrap, tn('detail.wholeYear', { year: this.currentYearMonth.slice(0, 4) }), () => {
+        this.wholeYear = false
+        this.filterDateFrom = null
+        this.filterDateTo = null
+      })
     }
     if (this.filterBudget !== null) {
       this.renderFilterChip(filtersWrap, tn('detail.budgetFilter', { name: this.filterBudget }), () => { this.filterBudget = null })
@@ -136,19 +150,43 @@ export class DetailView extends ItemView {
     if (savedScroll > 0) listWrap.scrollTop = savedScroll
   }
 
+  /** The month's expenses, or the whole year's in year mode, newest first; remembers each row's month. */
   private async ensureCacheForCurrentFilter() {
-    // Spending only: income and transfer rows (from before) stay in the file, hidden here
-    this.cachedTransactions = (await this.walletFile.readMonth(this.currentYearMonth))
-      .filter(tx => tx.type === 'expense')
-      .sort((a, b) => {
-        const dateCompare = b.date.localeCompare(a.date)
-        if (dateCompare !== 0) return dateCompare
-        if (a.createdAt && b.createdAt) return b.createdAt.localeCompare(a.createdAt)
-        return 0
-      })
+    const year = this.currentYearMonth.slice(0, 4)
+    const months = this.wholeYear
+      ? this.walletFile.getAllYearMonths().filter(ym => ym.startsWith(`${year}-`))
+      : [this.currentYearMonth]
+    const perMonth = await Promise.all(months.map(async ym => ({ ym, txs: await this.walletFile.readMonth(ym) })))
+    this.cachedMonthOf = new Map()
+    const rows: Transaction[] = []
+    for (const { ym, txs } of perMonth) {
+      // Spending only: income and transfer rows (from before) stay in the file, hidden here
+      for (const tx of txs) {
+        if (tx.type !== 'expense') continue
+        this.cachedMonthOf.set(tx, ym)
+        rows.push(tx)
+      }
+    }
+    this.cachedTransactions = rows.sort((a, b) => {
+      const monthCompare = this.monthOf(b).localeCompare(this.monthOf(a))
+      if (monthCompare !== 0) return monthCompare
+      const dateCompare = b.date.localeCompare(a.date)
+      if (dateCompare !== 0) return dateCompare
+      if (a.createdAt && b.createdAt) return b.createdAt.localeCompare(a.createdAt)
+      return 0
+    })
   }
 
+  private monthOf(tx: Transaction): string {
+    return this.cachedMonthOf.get(tx) ?? this.currentYearMonth
+  }
+
+  /** The date range filter's bounds: the month, or the year in year mode. */
   private getMonthDateDefaults(): { from: string; to: string } {
+    if (this.wholeYear) {
+      const year = this.currentYearMonth.slice(0, 4)
+      return { from: `${year}-01-01`, to: `${year}-12-31` }
+    }
     const [y, m] = this.currentYearMonth.split('-').map(Number)
     const last = new Date(y, m, 0).getDate()
     return {
@@ -505,7 +543,7 @@ export class DetailView extends ItemView {
       if (this.filterUntagged && (tx.tags ?? []).length > 0) return false
       if (this.filterDateFrom || this.filterDateTo) {
         const txDay = tx.date.split('/')[1] ?? ''
-        const txFullDate = `${this.currentYearMonth}-${txDay}`
+        const txFullDate = `${this.monthOf(tx)}-${txDay}`
         if (this.filterDateFrom && txFullDate < this.filterDateFrom) return false
         if (this.filterDateTo   && txFullDate > this.filterDateTo)   return false
       }
@@ -538,17 +576,18 @@ export class DetailView extends ItemView {
   }
 
   private renderTxRow(container: HTMLElement, tx: Transaction, dp: 0 | 2 = 0) {
+    const ym = this.monthOf(tx)
     renderTransactionRow(container, tx, {
       dp,
-      renderNote: (el, note) => this.renderNote(el, note),
-      onClick: () => openTransactionEditor(this.app, this.walletFile, tx, this.currentYearMonth),
+      renderNote: (el, note) => this.renderNote(el, note, ym),
+      onClick: () => openTransactionEditor(this.app, this.walletFile, tx, ym),
     })
   }
 
-  private renderNote(el: HTMLElement, note: string) {
+  private renderNote(el: HTMLElement, note: string, ym: string) {
     renderNoteWithLinks(el, note, {
       app: this.app,
-      sourcePath: this.walletFile.monthFilePath(this.currentYearMonth),
+      sourcePath: this.walletFile.monthFilePath(ym),
       hoverParent: this,
       source: DETAIL_VIEW_TYPE,
     })

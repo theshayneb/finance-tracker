@@ -208,3 +208,22 @@ describe('parseTagList', () => {
     expect(parseTagList('follow_up,follow-up,,|bad,' + 'x'.repeat(31))).toEqual(['follow_up'])
   })
 })
+
+import { isLastPeriod, stepPeriod } from '../../src/utils'
+
+describe('header period stepping', () => {
+  const now = '2027-03'
+  it('steps a month', () => {
+    expect(stepPeriod('2027-01', 1, false, now)).toBe('2027-02')
+    expect(isLastPeriod('2027-03', false, now)).toBe(true)
+    expect(isLastPeriod('2027-02', false, now)).toBe(false)
+  })
+
+  it('steps a year in year mode, never past this month', () => {
+    expect(stepPeriod('2026-12', -1, true, now)).toBe('2025-12')
+    expect(stepPeriod('2026-12', 1, true, now)).toBe('2027-03')
+    expect(stepPeriod('2026-02', 1, true, now)).toBe('2027-02')
+    expect(isLastPeriod('2027-01', true, now)).toBe(true)
+    expect(isLastPeriod('2026-12', true, now)).toBe(false)
+  })
+})

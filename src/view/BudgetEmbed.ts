@@ -18,7 +18,7 @@ export class BudgetEmbed extends MarkdownRenderChild {
     containerEl: HTMLElement,
     private walletFile: WalletFile,
     private source: string,
-    private openBudget: (name: string, yearMonth: string) => void,
+    private openBudget: (name: string, yearMonth: string, wholeYear: boolean) => void,
   ) {
     super(containerEl)
   }
@@ -70,7 +70,7 @@ export class BudgetEmbed extends MarkdownRenderChild {
       row.querySelector('.pw-budget-name')?.appendText(` · ${isYearly(budget) ? year : formatYearMonth(yearMonth, 'short')}`)
     }
 
-    const open = () => this.openBudget(budget.name, yearMonth)
+    const open = () => this.openBudget(budget.name, yearMonth, isYearly(budget))
     row.addEventListener('click', open)
     row.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' && e.key !== ' ') return
@@ -83,7 +83,7 @@ export class BudgetEmbed extends MarkdownRenderChild {
 export function processBudgetEmbed(
   app: App,
   walletFile: WalletFile,
-  openBudget: (name: string, yearMonth: string) => void,
+  openBudget: (name: string, yearMonth: string, wholeYear: boolean) => void,
 ) {
   return (source: string, el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
     ctx.addChild(new BudgetEmbed(app, el, walletFile, source, openBudget))

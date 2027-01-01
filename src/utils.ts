@@ -13,6 +13,20 @@ export function isAfterCurrentMonth(ym: string): boolean {
   return ym > currentYearMonth()
 }
 
+/**
+ * The header's ‹ › step from `ym`: a month, or a year with `yearOnly`. A year
+ * step never lands on a month that hasn't come yet: it lands on `now` instead.
+ */
+export function stepPeriod(ym: string, delta: number, yearOnly: boolean, now: string = currentYearMonth()): string {
+  const next = stepMonth(ym, yearOnly ? delta * 12 : delta)
+  return yearOnly && next > now ? now : next
+}
+
+/** Whether › is off: the next month (or, with `yearOnly`, the next year) hasn't come yet. */
+export function isLastPeriod(ym: string, yearOnly: boolean, now: string = currentYearMonth()): boolean {
+  return yearOnly ? ym.slice(0, 4) >= now.slice(0, 4) : stepMonth(ym, 1) > now
+}
+
 export function formatAmount(n: number, dp: 0 | 2 = 0): string {
   return n.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp })
 }

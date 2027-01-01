@@ -165,7 +165,7 @@ export class DashboardView extends ItemView {
       row.setAttribute('role', 'button')
       row.tabIndex = 0
 
-      const open = () => { void this.openDetailWithBudget(usage.budget.name) }
+      const open = () => { void this.openDetailWithBudget(usage.budget.name, isYearly(usage.budget)) }
       row.addEventListener('click', open)
       row.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
@@ -187,8 +187,9 @@ export class DashboardView extends ItemView {
     await switchView(this, DETAIL_VIEW_TYPE, { yearMonth: this.currentYearMonth, filterType: 'expense', ...tagFilter, resetFilters: true })
   }
 
-  private async openDetailWithBudget(budget: string) {
-    await switchView(this, DETAIL_VIEW_TYPE, { yearMonth: this.currentYearMonth, filterBudget: budget, resetFilters: true })
+  /** A yearly budget opens its whole year. */
+  private async openDetailWithBudget(budget: string, wholeYear: boolean) {
+    await switchView(this, DETAIL_VIEW_TYPE, { yearMonth: this.currentYearMonth, filterBudget: budget, resetFilters: true, wholeYear })
   }
 
   private async openDetailWithFilter(type: TransactionType, category: string) {

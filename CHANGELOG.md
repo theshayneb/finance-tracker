@@ -2,6 +2,13 @@
 
 All notable changes to PennyWallet will be documented in this file.
 
+## [0.0.64] - 2027-01-01
+
+### Added
+
+- Yearly budgets open the whole year. On the Budgets page their button is now **View this year's transactions**. Clicking a yearly budget on the Overview, or in a `finance-budget` block, does the same.
+- Transactions has a whole-year view: every expense of that year, with a **Whole year** chip (✕ goes back to the month). The ‹ › arrows step a year at a time, and the date range covers the year. Editing a row works as usual.
+
 ## [0.0.63] - 2027-01-01
 
 ### Added

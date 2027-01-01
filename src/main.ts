@@ -54,7 +54,7 @@ export default class PennyWalletPlugin extends Plugin {
 
     // ```finance-budget``` blocks in notes: one budget's progress bar
     this.registerMarkdownCodeBlockProcessor(BUDGET_EMBED_LANG, processBudgetEmbed(this.app, this.walletFile,
-      (budget, yearMonth) => { void this.openOrRevealView(DETAIL_VIEW_TYPE, { yearMonth, filterBudget: budget, resetFilters: true }) }))
+      (budget, yearMonth, wholeYear) => { void this.openOrRevealView(DETAIL_VIEW_TYPE, { yearMonth, filterBudget: budget, resetFilters: true, wholeYear }) }))
 
     // ```finance-followups``` blocks in notes: the Overview's Follow-ups card
     this.registerMarkdownCodeBlockProcessor(FOLLOW_UPS_EMBED_LANG, processFollowUpsEmbed(this.app, this.walletFile))
